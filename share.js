@@ -1,6 +1,6 @@
 // 結果を1枚の絵にして共有する。絵は舞台の canvas をそのまま使い、文字を重ねる。
 const Share = (() => {
-  const PAGE = 'https://osad-sakana.github.io/joya-game/'
+  const PAGE = 'https://osada.shisui.tokyo/games/joya-game/'
   const WIDTH = 1080
   let card = null // 作り終えた画像。共有はタップ直後に呼ぶ必要があるため、先に用意する
   let message = ''
