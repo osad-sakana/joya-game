@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>煩悩ふきとばし 除夜の鐘</title>
+<script src="theme.js"></script><!-- 最初の描画より前に見た目を決める -->
 <style>
   * { margin: 0; box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   [hidden] { display: none !important; }
@@ -31,6 +32,7 @@
   #end-text { font-size: 20px !important; font-weight: bold; }
   #result { list-style: none; padding: 0; line-height: 1.9; }
   #status { min-height: 1.5em; font-weight: bold; color: #ffe08a; }
+  .pop body { background: linear-gradient(#24106e, #5527b8 35%, #a845d6 70%, #e2e6ff 72%) fixed; }
   .pop body, .pop button, .pop textarea { font-family: "Hiragino Maru Gothic ProN", "Arial Rounded MT Bold", sans-serif; }
   .pop #hud, .pop .panel { font-weight: bold; text-shadow: 0 2px 0 #2a1458, 0 0 6px #2a1458; }
   .pop #count, .pop h1 { background: none; color: #ffe14d; -webkit-text-stroke: .2em #2a1458; paint-order: stroke fill; filter: drop-shadow(0 5px 0 rgba(42, 20, 88, .55)); }
@@ -74,7 +76,6 @@
 <script src="words.js"></script>
 <script src="store.js"></script>
 <script src="audio.js"></script>
-<script src="theme.js"></script>
 <script src="scene.js"></script>
 <script src="pop.js"></script>
 <script src="tower.js"></script>
