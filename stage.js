@@ -3,7 +3,7 @@ const Stage = (() => {
   const canvas = document.getElementById('stage')
   const g = canvas.getContext('2d')
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)') // 揺れ・寄り・閃光を抑える設定
-  const FX = { swing: 0, phase: 0, strike: 1, shake: 0, wind: 0, flash: 0, dawn: 0, zoom: 1, dark: 0, heat: 0, punch: 0, slow: 0, rays: 0, fever: 0, tier: 0, rest: 0, guide: 0, spin: 0, breath: 0 }
+  const FX = { swing: 0, phase: 0, strike: 1, shake: 0, wind: 0, flash: 0, dawn: 0, zoom: 1, dark: 0, heat: 0, punch: 0, slow: 0, rays: 0, fever: 0, tier: 0, panic: 0, guide: 0, spin: 0, breath: 0 }
 
   let W = 0
   let H = 0
@@ -60,7 +60,7 @@ const Stage = (() => {
     fx = FX
   }
 
-  const comboHome = () => [W / 2, H * 0.8]
+  const countHome = () => [W / 2, 38] // 画面上の「残りの煩悩」
 
   // 節目と打ち止めのごほうび。大きい輪、花火、寄り、一瞬のスロー
   function celebrate(state, hx, hy) {
@@ -107,7 +107,7 @@ const Stage = (() => {
     const hx = x - r
     const hy = y + r * 0.45
     fx = {
-      ...fx, strike: 0, swing: 1, rest: 0,
+      ...fx, strike: 0, swing: 1,
       phase: state.struck <= 8 || final ? 0 : fx.phase,
       shake: final ? 42 : 7 + heat * 13,
       flash: final ? 1 : 0.05 + heat * 0.06,
@@ -124,7 +124,7 @@ const Stage = (() => {
       ...Effects.burst(bx, by, 5, { color: 'ember', speed: unit * 0.3, size: r * 0.07, life: 0.5 }),
       ...Effects.roofSnow(W, H, final ? 90 : Math.round(12 - heat * 7)),
     ]
-    if (Theme.pop) particles = [...particles, ...Effects.collect(hx, hy, final ? 40 : 4, comboHome(), { speed: unit * 1.3, size: r * 0.1 })]
+    if (Theme.pop) particles = [...particles, ...Effects.collect(hx, hy, final ? 40 : 4, countHome(), { speed: unit * 1.3, size: r * 0.1 })]
     celebrate(state, hx, hy)
     blast(state, hx, hy)
     launch(hx, hy, unit, Logic.strikeInterval(state.struck))
@@ -178,7 +178,7 @@ const Stage = (() => {
       rays: towards(fx.rays, state.phase === 'striking' && !pause ? barrage(state) : 0, 8, dt),
       fever: towards(fx.fever, state.phase === 'striking' && !pause ? clamp((state.struck - 28) / 40, 0, 1) : 0, 5, dt),
       tier: fx.tier,
-      rest: fx.rest + dt, // 最後の打撃からの秒数
+      panic: pause ? Math.min(1, fx.panic + dt / Logic.FINAL_PAUSE) : 0, // 最後の一打を待つ鐘の焦り
       guide: towards(fx.guide, breath !== null && ['ready', 'charging'].includes(state.phase) ? 1 : 0, 8, dt),
       breath: towards(fx.breath, breath || 0, 10, dt),
       spin: fx.spin + dt * (0.25 + fx.breath * 22),
@@ -217,8 +217,9 @@ const Stage = (() => {
   function camera(state) {
     if (calm.matches) return
     const { unit, x: bellX, r } = Scene.layout(W, H)
-    const x = isWide(unit, bellX, r) ? W * 0.16 : W / 2 // 寄っても親玉と鐘の両方が収まる位置
-    const y = H * 0.3
+    const wide = isWide(unit, bellX, r)
+    const x = wide ? W * 0.16 : W / 2 // 寄っても親玉と鐘の両方が収まる位置
+    const y = H * (wide ? 0.3 : 0.08) // 縦長では、上の残り数に親玉が重ならないよう上端を固定する
     const shake = fx.shake + (state.phase === 'charging' ? (state.power / Logic.TOTAL) * 5 : 0)
     const zoom = fx.zoom + fx.punch
     g.translate(x + (Math.random() - 0.5) * shake, y + (Math.random() - 0.5) * shake)
@@ -232,22 +233,6 @@ const Stage = (() => {
     if (Logic.isFinalPause(state)) return 'brace'
     if (state.phase === 'striking') return 'hit'
     return state.phase === 'charging' ? 'puff' : 'idle'
-  }
-
-  // ポップ版: 連打数は増えていき、大きく虹色になる。打ち止めの後も余韻の間は残す
-  function drawCombo(t, state, unit) {
-    const heat = Math.min(1, state.struck / 80)
-    const hit = 1 - fx.strike
-    const fade = state.phase === 'striking' ? 1 : clamp(((state.phase === 'done' ? 2.6 : 1.3) - fx.rest) * 4, 0, 1)
-    if (fade <= 0) return
-    const hue = t * 220
-    const colors = state.struck >= 30 ? [0, 60, 120].map((d) => `hsl(${(hue + d) % 360},100%,68%)`) : undefined
-    const size = unit * (0.1 + heat * 0.13) * (1 + hit * 0.35 + (state.phase === 'cooldown' ? 0.15 : 0))
-    const tilt = calm.matches ? 0 : Math.sin(state.struck * 2.4) * 0.09 * hit
-    g.save()
-    g.globalAlpha = fade
-    Effects.number(g, W / 2, H * 0.8, state.struck, size, true, { colors, tilt })
-    g.restore()
   }
 
   function draw(t, state) {
@@ -270,8 +255,9 @@ const Stage = (() => {
     }
     bonnos.filter((b) => b.boss).forEach((b) => Spirits.drifting(g, W, H, b, t, charge > 0.85 || mood === 'brace')) // 親玉は暗転の中でも見せる
     Tower.tower(g, W, H)
-    Tower.bell(g, W, H, t, -Math.sin(fx.phase) * fx.swing * 0.1, fx.heat < 0.01 ? 0 : fx.heat, mood, 1 - fx.strike)
-    const windup = Logic.isFinalPause(state) ? 0.9 : charge * 1.1 + (charge ? Math.sin(t * 40) * 0.03 : 0)
+    const tremble = calm.matches ? 0 : Math.sin(t * 62) * fx.panic * 0.022
+    Tower.bell(g, W, H, t, tremble - Math.sin(fx.phase) * fx.swing * 0.1, fx.heat < 0.01 ? 0 : fx.heat, mood, 1 - fx.strike)
+    const windup = Logic.isFinalPause(state) ? 0.45 + fx.panic * 0.75 : charge * 1.1 + (charge ? Math.sin(t * 40) * 0.03 : 0)
     Tower.hammer(g, W, H, Math.sin(fx.strike * Math.PI / 2) + windup * fx.strike)
     if (state.phase !== 'done') Effects.beads(g, W, H, t, { total: Logic.TOTAL, cleared: state.cleared, lit: power, full })
     if (Theme.pop) Pop.snowmen(g, W, H, t, mood === 'happy' ? Math.abs(Math.sin(t * 5)) : Math.sin(fx.strike * Math.PI), mood)
@@ -289,15 +275,10 @@ const Stage = (() => {
       Effects.pinwheel(g, W / 2, H * 0.66, unit * 0.075 * (1 + fx.breath * 0.35), fx.spin, state.phase === 'charging')
       g.restore()
     }
-    const barraging = state.struck > 0 && ['striking', 'cooldown', 'done'].includes(state.phase)
-    if (Theme.pop && barraging) drawCombo(t, state, unit)
-    else if (charge > 0) {
+    if (charge > 0) {
       const swell = 1 + charge * 0.35 + (full ? Math.sin(t * 22) * 0.06 : 0)
       const jitter = calm.matches ? 0 : (Math.random() - 0.5) * charge * unit * 0.012
       Effects.gauge(g, W / 2 + jitter, H * 0.825 + jitter, Math.min(W * 0.72, unit * 0.7), unit * 0.045 * swell, state.power / state.goal, t, full)
-    } else if (power > 0 && state.phase !== 'done') {
-      const pop = 1 + (1 - fx.strike) * 0.3
-      Effects.number(g, W / 2, H * 0.825, power, unit * (0.075 + power * 0.0005) * pop, true)
     }
     if (fx.flash > 0 && !calm.matches) {
       g.fillStyle = `rgba(255,248,225,${fx.flash})`

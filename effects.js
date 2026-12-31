@@ -88,7 +88,7 @@ const Effects = (() => {
     kind: 'petal', color: PETALS[Math.floor(rand(0, PETALS.length))], x: rand(-W * 0.2, W), y: -20, vx: rand(20, 70), vy: rand(50, 110), gravity: 0, size: rand(4, 9), life: 12, age: 0, spin: rand(1, 4),
   })
 
-  // 弾けた後、連打数の数字へ吸い込まれる星
+  // 弾けた後、残りの煩悩の数へ吸い込まれる星
   const collect = (x, y, count, home, options) => burst(x, y, count, options).map((p) => ({ ...p, home, life: 0.8 }))
 
   function move(p, dt) {
@@ -319,22 +319,5 @@ const Effects = (() => {
     g.restore()
   }
 
-  // colors と tilt は連打数の派手な表示に使う
-  function number(g, x, y, value, size, hot, { colors, tilt = 0 } = {}) {
-    g.save()
-    g.textAlign = 'center'
-    g.textBaseline = 'middle'
-    g.translate(x, y)
-    g.rotate(tilt)
-    g.font = `bold ${size}px ${FONT}`
-    g.lineJoin = 'round'
-    g.lineWidth = size * Theme.pick(0.2, 0.28)
-    g.strokeStyle = Theme.pick(hot ? 'rgba(110,15,5,.9)' : 'rgba(10,10,40,.85)', Theme.ink)
-    g.strokeText(value, 0, 0)
-    g.fillStyle = Scene.gradient(g, 0, -size * 0.45, 0, size * 0.45, colors || (hot ? Theme.pick(['#fffbe0', '#ffb648', '#ff5a2a'], ['#fff27a', '#ff9ad5', '#ff5fb0']) : Theme.pick(['#fffdf0', '#ffe08a', '#e8a63c'], ['#ffffff', '#fff27a', '#ffd92e'])))
-    g.fillText(value, 0, 0)
-    g.restore()
-  }
-
-  return { gauge, pinwheel, burst, collect, firework, inhale, roofSnow, petal, step, draw, createSnow, stepSnow, drawSnow, beads, beadPosition, ripple, wind, number }
+  return { gauge, pinwheel, burst, collect, firework, inhale, roofSnow, petal, step, draw, createSnow, stepSnow, drawSnow, beads, beadPosition, ripple, wind }
 })()

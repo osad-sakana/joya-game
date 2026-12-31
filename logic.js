@@ -4,7 +4,7 @@
   const SILENCE = 0.35 // 秒。これだけ息が途切れたら連打開始
   const COOLDOWN = 1.5 // 鐘の余韻をマイクが拾わないように待つ
   const MIN_QUEUE = 5 // これより少なければ、咳や物音とみなしてやり直せる
-  const FINAL_PAUSE = 1 // 108発目の前の溜め
+  const FINAL_PAUSE = 2.4 // 108発目の前の溜め。鐘が焦る顔を見せる
 
   const MILESTONES = [10, 30, 50, 80] // 連打の節目。一瞬ためてから次へ進む
   const MILESTONE_PAUSE = 0.14
@@ -106,7 +106,7 @@
   const rankOf = (count) => RANKS.find(([min]) => count >= min)[1]
 
   const api = {
-    TOTAL, createState, step, createEar, rearm, listen, startLevel, strengthOf, rankOf, isFull, isFinalPause, strikeInterval, milestoneOf,
+    TOTAL, FINAL_PAUSE, createState, step, createEar, rearm, listen, startLevel, strengthOf, rankOf, isFull, isFinalPause, strikeInterval, milestoneOf,
   }
   if (typeof module !== 'undefined') module.exports = api
   else root.Logic = api

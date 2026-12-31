@@ -66,7 +66,13 @@ const Pop = (() => {
       else if (mood === 'hit') line(g, [[x + side * r * 0.07, y - r * 0.07], [x - side * r * 0.06, y], [x + side * r * 0.07, y + r * 0.07]], r * 0.045)
       else if (mood === 'puff') curve(g, x, y - r * 0.04, r * 0.075, 0.15, Math.PI - 0.15, r * 0.045)
       else if (mood === 'idle' && t % 3.4 < 0.13) line(g, [[x - r * 0.06, y], [x + r * 0.06, y]], r * 0.04)
-      else {
+      else if (mood === 'brace') {
+        // 近づく撞木をちらちら見る
+        const look = Math.sin(t * 7) > -0.2 ? -1 : 0.7
+        disc(g, x, y, r * 0.1, '#fff', r * 0.03, r * 0.12)
+        disc(g, x + look * r * 0.045, y, r * 0.035, Theme.ink)
+        line(g, [[x - r * 0.06, y - r * (0.16 + side * 0.025)], [x + r * 0.06, y - r * (0.16 - side * 0.025)]], r * 0.03)
+      } else {
         disc(g, x, y, r * 0.055, Theme.ink, 0, r * 0.08)
         disc(g, x + r * 0.018, y - r * 0.03, r * 0.022, '#fff')
       }
@@ -81,8 +87,12 @@ const Pop = (() => {
     if (mood === 'puff') disc(g, 0, y + r * 0.03, r * 0.035, Theme.ink)
     else if (mood === 'hit') disc(g, 0, y + r * 0.04, r * 0.075, Theme.ink, 0, r * 0.1)
     else if (mood === 'brace') {
-      line(g, [-3, -2, -1, 0, 1, 2, 3].map((i) => [i * r * 0.035, y + r * (0.03 + (i % 2 ? 0.02 : -0.02))]), r * 0.035)
-      sweat(g, r * 0.42, r * 0.98 + ((t * 0.25) % 0.2) * r, r * 0.06)
+      const quiver = Math.sin(t * 38) * 0.012
+      line(g, [-3, -2, -1, 0, 1, 2, 3].map((i) => [i * r * 0.035, y + r * (0.06 + (i % 2 ? 0.02 : -0.02) + quiver)]), r * 0.035)
+      ;[[0.44, 0.8, 0], [-0.46, 0.76, 0.45], [0.58, 1, 0.7]].forEach(([dx, dy, offset]) => {
+        const fall = (t * 1.1 + offset) % 1
+        sweat(g, r * (dx + Math.sign(dx) * fall * 0.12), r * (dy + fall * 0.35), r * 0.075 * Math.min(1, fall * 4) * (1 - fall * 0.3))
+      })
     } else {
       g.beginPath()
       g.arc(0, y - r * 0.03, r * (mood === 'happy' ? 0.13 : 0.085), 0, Math.PI)
@@ -137,8 +147,8 @@ const Pop = (() => {
       const s = unit * 0.075
       g.save()
       g.globalAlpha = night
-      disc(g, W * 0.14, H * 0.19, s, '#ffe98a', s * 0.1)
-      skyFace(g, W * 0.14, H * 0.19, s, true)
+      disc(g, W * 0.13, H * 0.12, s, '#ffe98a', s * 0.1) // 残りの数と親玉の間に置き、顔を隠さない
+      skyFace(g, W * 0.13, H * 0.12, s, true)
       g.restore()
     }
     if (dawn > 0.3) {
@@ -210,10 +220,12 @@ const Pop = (() => {
   }
 
   function snowmen(g, W, H, t, hop, mood) {
-    const s = layout(W, H).unit * 0.045
+    const { unit, ground } = layout(W, H)
+    const s = unit * 0.045
+    const base = ground + (H - ground) * 0.22 // 下に出る文字やボタンと重ならない高さ
     const idle = 0.05 + 0.05 * Math.sin(t * 3)
-    snowman(g, W * 0.24, H * 0.865, s * 1.15, Math.max(idle, hop), mood, '#ff5fa8')
-    snowman(g, W * 0.79, H * 0.85, s, Math.max(0.1 - idle, hop * 0.85), mood, '#2fc0ea')
+    snowman(g, W * 0.24, base, s * 1.15, Math.max(idle, hop), mood, '#ff5fa8')
+    snowman(g, W * 0.79, base - s * 0.3, s, Math.max(0.1 - idle, hop * 0.85), mood, '#2fc0ea')
   }
 
   return { eyes, bellFace, sky, rays, snowmen }

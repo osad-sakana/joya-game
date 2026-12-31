@@ -20,27 +20,28 @@
   button:disabled { opacity: .5; cursor: default; }
   button.sub, #quit { background: rgba(16, 18, 52, .75); border-color: #8f93c4; outline: none; font-size: 14px; padding: 9px 20px; }
   #quit { position: fixed; top: 10px; right: 10px; width: 44px; height: 44px; padding: 0; font-size: 22px; border-radius: 50%; opacity: .75; }
-  .panel { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 20px; text-align: center; overflow-y: auto; touch-action: pan-y; background: radial-gradient(ellipse at center, rgba(4, 6, 26, .84) 0%, rgba(4, 6, 26, .62) 60%, rgba(4, 6, 26, .4) 100%); animation: appear .6s ease-out; }
+  .panel { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 16px calc(18px + env(safe-area-inset-bottom)); text-align: center; overflow-y: auto; touch-action: pan-y; background: linear-gradient(transparent 55%, rgba(4, 6, 26, .85) 85%); animation: appear .6s ease-out; }
   .panel > :first-child { margin-top: auto; }
-  .panel > :last-child { margin-bottom: auto; }
-  .panel p { font-size: clamp(14px, 4vw, 17px); line-height: 1.8; }
-  #end { background: radial-gradient(ellipse at center, rgba(40, 8, 22, .78) 0%, rgba(40, 8, 22, .45) 55%, rgba(40, 8, 22, .1) 100%); text-shadow: 0 2px 8px #2a0612; }
-  h1 { font-size: clamp(32px, 8.5vw, 64px); line-height: 1.35; letter-spacing: .08em; }
+  .panel button { margin-top: 4px; }
+  .panel .row { display: flex; align-items: center; justify-content: center; gap: 14px; }
+  body:has(#no-mic:not([hidden])) #title { padding-bottom: 84px; }
+  .panel p { font-size: clamp(14px, 4vw, 17px); line-height: 1.4; }
+  h1 { font-size: clamp(30px, 8vw, 46px); line-height: 1.2; letter-spacing: .08em; }
   #end-text { font-size: 20px !important; font-weight: bold; }
   #guide { position: fixed; bottom: calc(84px + env(safe-area-inset-bottom)); width: 100%; padding: 0 16px; text-align: center; font-size: clamp(17px, 4.8vw, 24px); font-weight: bold; pointer-events: none; text-shadow: 0 2px 4px #03061a, 0 0 8px #03061a; }
   #guide small { display: none; margin-top: 6px; font-size: 14px; }
   @media (pointer: coarse) { #guide small { display: block; } #guide small[hidden] { display: none; } }
   #no-mic { position: fixed; bottom: calc(20px + env(safe-area-inset-bottom)); left: 50%; translate: -50% 0; white-space: nowrap; }
   #mic-info { position: fixed; top: 70px; left: 8px; font: 12px/1.5 monospace; white-space: pre; text-shadow: 0 0 4px #000, 0 0 4px #000; pointer-events: none; }
-  #status { min-height: 1.5em; font-weight: bold; color: #ffe08a; }
+  #status:empty { display: none; }
+  #status { font-weight: bold; color: #ffe08a; }
   .pop body { background: linear-gradient(#24106e, #5527b8 35%, #a845d6 70%, #e2e6ff 72%) fixed; }
   .pop body, .pop button { font-family: "Hiragino Maru Gothic ProN", "Arial Rounded MT Bold", sans-serif; }
   .pop #hud, .pop #guide, .pop .panel { font-weight: bold; text-shadow: 0 2px 0 #2a1458, 0 0 6px #2a1458; }
   .pop #count, .pop h1 { background: none; color: #ffe14d; -webkit-text-stroke: .2em #2a1458; paint-order: stroke fill; filter: drop-shadow(0 5px 0 rgba(42, 20, 88, .55)); }
   .pop h1 { color: #fff; }
-  .pop #guide { -webkit-text-stroke: .3em #2a1458; paint-order: stroke fill; }
-  .pop .panel { background: radial-gradient(ellipse at center, rgba(70, 25, 160, .72) 0%, rgba(90, 30, 175, .4) 45%, rgba(120, 40, 190, 0) 80%); }
-  .pop #end { background: radial-gradient(ellipse at center, rgba(110, 50, 200, .6) 0%, rgba(150, 80, 220, .25) 45%, rgba(255, 255, 255, 0) 75%); }
+  .pop #guide, .pop .panel p { -webkit-text-stroke: .3em #2a1458; paint-order: stroke fill; }
+  .pop .panel { background: linear-gradient(transparent 60%, rgba(110, 60, 200, .55) 90%); }
   .pop button { border: 4px solid #2a1458; outline: none; border-radius: 999px; background: #ff5fa8; color: #fff; text-shadow: 0 2px 0 #2a1458; box-shadow: 0 6px 0 #2a1458, inset 0 4px 0 rgba(255, 255, 255, .4); }
   .pop button:active { transform: translateY(5px); box-shadow: 0 1px 0 #2a1458; }
   .pop button:focus-visible { outline: 4px solid #ffe14d; }
@@ -64,8 +65,10 @@
   <h1 id="end-title"></h1>
   <p id="end-text"></p>
   <p id="result"></p>
-  <button id="again">もう一度</button>
-  <button id="back" class="sub">タイトルへ</button>
+  <div class="row">
+    <button id="again">もう一度</button>
+    <button id="back" class="sub">タイトルへ</button>
+  </div>
 </div>
 <button id="no-mic" class="sub" hidden>画面の長押しで遊ぶ</button>
 <script src="logic.js"></script>

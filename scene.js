@@ -91,8 +91,8 @@ const Scene = (() => {
       c.fill()
     }
     for (let i = 0; i < 9; i++) glow(c, (i / 8) * W, H * 0.42 - (i / 8) * H * 0.42, unit * 0.28, '120,120,220', 0.07)
-    const mx = W * 0.14
-    const my = H * 0.19
+    const mx = W * Theme.pick(0.14, 0.13) // ポップ版は Pop.sky の月と同じ位置
+    const my = H * Theme.pick(0.19, 0.12)
     const mr = unit * 0.055
     glow(c, mx, my, mr * 7, '190,205,255', 0.4)
     c.fillStyle = gradient(c, mx - mr, my - mr, mx + mr, my + mr, ['#fffdf0', '#f6e9c2', '#d9c793'])

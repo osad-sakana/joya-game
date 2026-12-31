@@ -60,7 +60,7 @@ test('一息で108なら一息成仏。最後の1発の前に溜める', () => {
     if (L.isFinalPause(s)) paused += 0.02
   }
   assert.strictEqual(s.cleared, 108)
-  assert.ok(paused > 0.9)
+  assert.ok(Math.abs(paused - L.FINAL_PAUSE) < 0.05)
 })
 
 test('称号', () => {
