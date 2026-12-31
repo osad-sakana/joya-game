@@ -45,26 +45,41 @@ const Share = (() => {
     card = toFile(paint(document.getElementById('stage'), score, rank))
   }
 
-  function download() {
-    if (!card) return
+  // 共有機能がないブラウザ向け: 絵を見せて、保存・コピー・投稿を選んでもらう
+  function openSheet() {
+    const sheet = document.getElementById('sheet')
     const href = URL.createObjectURL(card)
-    Object.assign(document.createElement('a'), { href, download: card.name }).click()
-    setTimeout(() => URL.revokeObjectURL(href), 1000)
+    document.getElementById('sheet-image').src = href
+    Object.assign(document.getElementById('sheet-save'), { href, download: card.name })
+    document.getElementById('sheet-post').href = `https://x.com/intent/post?text=${encodeURIComponent(message)}`
+    document.getElementById('sheet-copy').textContent = '文をコピー'
+    sheet.addEventListener('close', () => URL.revokeObjectURL(href), { once: true })
+    sheet.showModal()
   }
 
-  // 共有画面を開く。使えないブラウザでは画像を保存する
-  async function send() {
-    const withImage = card && navigator.canShare?.({ files: [card] })
+  async function copy() {
+    const button = document.getElementById('sheet-copy')
     try {
-      if (withImage) await navigator.share({ files: [card], text: message })
-      else if (navigator.share) await navigator.share({ text: message })
-      else download()
+      await navigator.clipboard.writeText(message)
+      button.textContent = 'コピーした'
     } catch (error) {
-      if (error.name === 'AbortError') return // 共有をやめただけ
-      console.error('share failed:', error)
-      download()
+      console.error('copy failed:', error)
+      button.textContent = 'コピーできない'
     }
   }
 
-  return { prepare, send }
+  // 端末の共有画面を開く。使えなければ自前の画面を出す
+  async function send() {
+    if (!navigator.share) return openSheet()
+    const withImage = navigator.canShare?.({ files: [card] })
+    try {
+      await navigator.share(withImage ? { files: [card], text: message } : { text: message })
+    } catch (error) {
+      if (error.name === 'AbortError') return // 共有をやめただけ
+      console.error('share failed:', error)
+      openSheet()
+    }
+  }
+
+  return { prepare, send, copy }
 })()

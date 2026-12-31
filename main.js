@@ -207,6 +207,8 @@ $('mute').addEventListener('click', (e) => {
   applyMute(muted)
 })
 $('share').addEventListener('click', Share.send)
+$('sheet-copy').addEventListener('click', Share.copy)
+$('sheet-close').addEventListener('click', () => $('sheet').close())
 $('start').addEventListener('click', () => start(true))
 $('no-mic').addEventListener('click', () => start(false))
 $('back').addEventListener('click', backToTitle)
