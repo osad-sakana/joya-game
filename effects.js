@@ -88,7 +88,7 @@ const Effects = (() => {
     kind: 'petal', color: PETALS[Math.floor(rand(0, PETALS.length))], x: rand(-W * 0.2, W), y: -20, vx: rand(20, 70), vy: rand(50, 110), gravity: 0, size: rand(4, 9), life: 12, age: 0, spin: rand(1, 4),
   })
 
-  // 弾けた後、残りの煩悩の数へ吸い込まれる星
+  // 弾けた後、撞いた数へ吸い込まれる星
   const collect = (x, y, count, home, options) => burst(x, y, count, options).map((p) => ({ ...p, home, life: 0.8 }))
 
   function move(p, dt) {

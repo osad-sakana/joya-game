@@ -147,7 +147,7 @@ const Pop = (() => {
       const s = unit * 0.075
       g.save()
       g.globalAlpha = night
-      disc(g, W * 0.13, H * 0.12, s, '#ffe98a', s * 0.1) // 残りの数と親玉の間に置き、顔を隠さない
+      disc(g, W * 0.13, H * 0.12, s, '#ffe98a', s * 0.1) // 上の数と親玉の間に置き、顔を隠さない
       skyFace(g, W * 0.13, H * 0.12, s, true)
       g.restore()
     }

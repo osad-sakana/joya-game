@@ -3,6 +3,7 @@ const $ = (id) => document.getElementById(id)
 const HOLD_STRENGTH = 0.8 // マイクが使えず長押しで遊ぶ時の息の強さ
 const MAX_STEP = 0.05 // 秒。1回に進める時間の上限
 const HELP_AFTER = 8 // 秒。これだけ息を拾えなければ、長押しで遊ぶ手段を出す
+const calm = window.matchMedia('(prefers-reduced-motion: reduce)')
 
 let state = Logic.createState()
 let ear = Logic.createEar()
@@ -44,6 +45,13 @@ function playPop() {
   if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(final ? 300 : milestone ? 60 : 15)
 }
 
+// 撞くたびに、数を弾ませる。節目は大きく
+function bumpCount() {
+  if (calm.matches) return
+  const scale = state.phase === 'done' ? 2 : Logic.milestoneOf(state.struck) ? 1.6 : 1.25
+  $('count').animate([{ transform: `scale(${scale})` }, { transform: 'scale(1)' }], { duration: scale * 150, easing: 'ease-out' })
+}
+
 function updateRules(dt) {
   if (!playing) return false
   const blowing = useMic ? ear.blowing : holding
@@ -54,6 +62,7 @@ function updateRules(dt) {
     Sound.bell(state.phase === 'done', Math.min(1, state.struck / 30))
     if (Theme.pop) playPop()
     Stage.strike(state)
+    bumpCount()
   }
   if (before !== 'cooldown' && state.phase === 'cooldown') Sound.hush()
   if (['cooldown', 'done'].includes(state.phase)) finish()
@@ -103,7 +112,7 @@ function frame(now) {
   updateGuide(elapsed)
   Stage.update(dt, t, state, charging, breathToShow())
   Stage.draw(t, state)
-  $('count').textContent = Logic.TOTAL - state.cleared
+  $('count').textContent = state.cleared
   requestAnimationFrame(frame)
 }
 
@@ -155,6 +164,7 @@ function backToTitle() {
   playing = false
   clear()
   $('quit').hidden = true
+  $('hud').hidden = true
   $('title').hidden = false
 }
 
@@ -163,6 +173,7 @@ function reset() {
   playing = true
   $('guide-text').textContent = useMic ? 'マイクに口を近づけて、長く吹く' : '画面を長押しして、離す'
   $('guide-phone').hidden = !useMic
+  $('hud').hidden = false
   $('quit').hidden = false
 }
 

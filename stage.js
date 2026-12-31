@@ -60,7 +60,11 @@ const Stage = (() => {
     fx = FX
   }
 
-  const countHome = () => [W / 2, 38] // 画面上の「残りの煩悩」
+  // 画面上の、撞いた数の位置
+  const countHome = () => {
+    const { left, top, width, height } = document.getElementById('count').getBoundingClientRect()
+    return [left + width / 2, top + height / 2]
+  }
 
   // 節目と打ち止めのごほうび。大きい輪、花火、寄り、一瞬のスロー
   function celebrate(state, hx, hy) {
@@ -219,7 +223,7 @@ const Stage = (() => {
     const { unit, x: bellX, r } = Scene.layout(W, H)
     const wide = isWide(unit, bellX, r)
     const x = wide ? W * 0.16 : W / 2 // 寄っても親玉と鐘の両方が収まる位置
-    const y = H * (wide ? 0.3 : 0.08) // 縦長では、上の残り数に親玉が重ならないよう上端を固定する
+    const y = H * (wide ? 0.3 : 0.08) // 縦長では、上の数に親玉が重ならないよう上端を固定する
     const shake = fx.shake + (state.phase === 'charging' ? (state.power / Logic.TOTAL) * 5 : 0)
     const zoom = fx.zoom + fx.punch
     g.translate(x + (Math.random() - 0.5) * shake, y + (Math.random() - 0.5) * shake)

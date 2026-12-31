@@ -10,8 +10,9 @@
   [hidden] { display: none !important; }
   body { overflow: hidden; background: #03061a; color: #fff; font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; touch-action: none; }
   canvas { display: block; width: 100vw; height: 100dvh; }
-  #hud { position: fixed; top: 10px; width: 100%; text-align: center; pointer-events: none; letter-spacing: .12em; font-size: 15px; text-shadow: 0 0 8px #03061a, 0 2px 4px #03061a; }
-  #count { font-size: 54px; line-height: 1; font-weight: bold; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+  #hud { position: fixed; top: 10px; width: 100%; text-align: center; pointer-events: none; letter-spacing: 0; font-size: 22px; font-weight: bold; text-shadow: 0 0 8px #03061a, 0 2px 4px #03061a; }
+  @media (min-aspect-ratio: 62/100) and (max-aspect-ratio: 145/100) { #hud { text-align: left; padding-left: 20px; } } /* 親玉の顔に重ならないよう左上へ */
+  #count { display: inline-block; font-size: 54px; line-height: 1; font-weight: bold; letter-spacing: 0; font-variant-numeric: tabular-nums; }
   #count, h1 { background: linear-gradient(#fffbe6 10%, #ffd873 50%, #d98f2b 90%); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 2px 5px rgba(3, 6, 26, .9)); }
   button { font: bold 17px "Hiragino Mincho ProN", "Yu Mincho", serif; letter-spacing: .06em; padding: 13px 30px; border-radius: 6px; border: 1px solid #f0c86a; outline: 1px solid rgba(240, 200, 106, .35); outline-offset: 3px; background: linear-gradient(#9d2b34, #5f1220); color: #fff6dc; box-shadow: 0 6px 18px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .25); cursor: pointer; touch-action: none; transition: transform .12s, filter .12s; }
   button:hover { filter: brightness(1.18); }
@@ -40,7 +41,7 @@
   .pop #hud, .pop #guide, .pop .panel { font-weight: bold; text-shadow: 0 2px 0 #2a1458, 0 0 6px #2a1458; }
   .pop #count, .pop h1 { background: none; color: #ffe14d; -webkit-text-stroke: .2em #2a1458; paint-order: stroke fill; filter: drop-shadow(0 5px 0 rgba(42, 20, 88, .55)); }
   .pop h1 { color: #fff; }
-  .pop #guide, .pop .panel p { -webkit-text-stroke: .3em #2a1458; paint-order: stroke fill; }
+  .pop #hud, .pop #guide, .pop .panel p { -webkit-text-stroke: .3em #2a1458; paint-order: stroke fill; }
   .pop .panel { background: linear-gradient(transparent 60%, rgba(110, 60, 200, .55) 90%); }
   .pop button { border: 4px solid #2a1458; outline: none; border-radius: 999px; background: #ff5fa8; color: #fff; text-shadow: 0 2px 0 #2a1458; box-shadow: 0 6px 0 #2a1458, inset 0 4px 0 rgba(255, 255, 255, .4); }
   .pop button:active { transform: translateY(5px); box-shadow: 0 1px 0 #2a1458; }
@@ -52,7 +53,7 @@
 </head>
 <body>
 <canvas id="stage"></canvas>
-<div id="hud"><div>残りの煩悩 <span id="count">108</span></div></div>
+<div id="hud" hidden><span id="count">0</span> 打</div>
 <button id="quit" aria-label="やめてタイトルへ" hidden>×</button>
 <div class="panel" id="title">
   <h1>煩悩ふきとばし<br>除夜の鐘</h1>
