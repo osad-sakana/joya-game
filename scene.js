@@ -1,6 +1,17 @@
-// 背景・鐘楼・鐘・撞木の描画。ゲーム状態は持たない。
+// 背景。重い絵は夜と朝の2枚を先に描いておき、毎フレームは重ねるだけにする。
 const Scene = (() => {
-  const mix = (a, b, k) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * k)).join(',')})`
+  const MARGIN = 60 // 画面が揺れても端が見えない余白
+  const TAU = Math.PI * 2
+  const FONT = '"Hiragino Mincho ProN", "Yu Mincho", serif'
+  const NIGHT = {
+    sky: ['#03061a', '#0d1540', '#2b2f6b', '#51487f'], far: ['#2c3570', '#1b2150'], mid: ['#161c46', '#0f1436'], near: '#070a20',
+    snow: ['#a9b6e2', '#5a68a8', '#2c3570'], cap: 'rgba(200,215,255,.35)', mist: 'rgba(120,130,200,', window: 1, stone: ['#5a607c', '#2c3150'],
+  }
+  const DAWN = {
+    sky: ['#2f5597', '#8a86b8', '#f0a184', '#ffe0a0'], far: ['#b9809a', '#94627f'], mid: ['#7d4f70', '#643e5e'], near: '#3a2540',
+    snow: ['#fff4e6', '#f3cdbf', '#c993a4'], cap: 'rgba(255,225,205,.6)', mist: 'rgba(255,205,170,', window: 0.35, stone: ['#a08c94', '#5f4b5c'],
+  }
+  let layers = null
 
   const layout = (W, H) => {
     const unit = Math.min(W, H * 0.75)
@@ -9,196 +20,362 @@ const Scene = (() => {
     return { unit, r, x: W * 0.62, y, top: y - r * 1.2, beam: y - r * 1.75, ground: y + r * 1.75 }
   }
 
-  function polygon(g, points) {
+  // 毎回同じ並びになる乱数。描き直しても景色が変わらない
+  function seeded(seed) {
+    let a = seed
+    return () => {
+      a = (a + 0x6d2b79f5) | 0
+      const t = Math.imul(a ^ (a >>> 15), 1 | a)
+      return (((t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ (t >>> 14)) >>> 0) / 4294967296
+    }
+  }
+
+  function createLayer(w, h, paint, originX = 0, originY = 0) {
+    const scale = Math.min(2, window.devicePixelRatio || 1)
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.ceil(w * scale)
+    canvas.height = Math.ceil(h * scale)
+    const c = canvas.getContext('2d')
+    c.scale(scale, scale)
+    c.translate(originX, originY)
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    paint(c)
+    return canvas
+  }
+
+  function gradient(c, x0, y0, x1, y1, colors) {
+    const fill = c.createLinearGradient(x0, y0, x1, y1)
+    colors.forEach((color, i) => fill.addColorStop(i / (colors.length - 1), color))
+    return fill
+  }
+
+  function glow(c, x, y, radius, rgb, alpha) {
+    const fill = c.createRadialGradient(x, y, 0, x, y, radius)
+    fill.addColorStop(0, `rgba(${rgb},${alpha})`)
+    fill.addColorStop(0.4, `rgba(${rgb},${alpha * 0.35})`)
+    fill.addColorStop(1, `rgba(${rgb},0)`)
+    c.fillStyle = fill
+    c.fillRect(x - radius, y - radius, radius * 2, radius * 2)
+  }
+
+  function shape(c, points) {
+    c.beginPath()
+    points.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)))
+    c.closePath()
+  }
+
+  function paintSky(c, W, H, p, night) {
+    const { ground, unit } = layout(W, H)
+    const rand = seeded(7)
+    c.fillStyle = gradient(c, 0, -MARGIN, 0, ground, p.sky)
+    c.fillRect(-MARGIN, -MARGIN, W + MARGIN * 2, H + MARGIN * 2)
+    if (!night) {
+      for (let i = 0; i < 16; i++) cloud(c, rand() * W, ground * (0.2 + rand() * 0.6), unit * (0.2 + rand() * 0.3), 'rgba(255,190,160,.28)')
+      return
+    }
+    for (let i = 0; i < 420; i++) {
+      const u = rand()
+      const band = i < 300 // 天の川
+      const x = band ? u * W * 1.1 : rand() * W
+      const y = band ? H * 0.42 - u * H * 0.45 + (rand() + rand() - 1) * H * 0.13 : rand() * ground * 0.8
+      c.fillStyle = `rgba(${rand() < 0.3 ? '190,210,255' : '255,245,225'},${0.15 + rand() * 0.5})`
+      c.beginPath()
+      c.arc(x, y, 0.3 + rand() * 0.8, 0, TAU)
+      c.fill()
+    }
+    for (let i = 0; i < 9; i++) glow(c, (i / 8) * W, H * 0.42 - (i / 8) * H * 0.42, unit * 0.28, '120,120,220', 0.07)
+    const mx = W * 0.14
+    const my = H * 0.19
+    const mr = unit * 0.055
+    glow(c, mx, my, mr * 7, '190,205,255', 0.4)
+    c.fillStyle = gradient(c, mx - mr, my - mr, mx + mr, my + mr, ['#fffdf0', '#f6e9c2', '#d9c793'])
+    c.beginPath()
+    c.arc(mx, my, mr, 0, TAU)
+    c.fill()
+    c.fillStyle = 'rgba(170,150,110,.28)'
+    ;[[-0.3, -0.2, 0.25], [0.25, 0.1, 0.3], [-0.15, 0.45, 0.17], [0.35, -0.45, 0.13]].forEach(([dx, dy, k]) => {
+      c.beginPath()
+      c.arc(mx + mr * dx, my + mr * dy, mr * k, 0, TAU)
+      c.fill()
+    })
+  }
+
+  function cloud(c, x, y, w, color) {
+    c.save()
+    c.translate(x, y)
+    c.scale(1, 0.13)
+    const fill = c.createRadialGradient(0, 0, 0, 0, 0, w)
+    fill.addColorStop(0, color)
+    fill.addColorStop(1, color.replace(/[\d.]+\)$/, '0)'))
+    c.fillStyle = fill
+    c.fillRect(-w, -w, w * 2, w * 2)
+    c.restore()
+  }
+
+  function ridge(c, W, base, height, seed, colors, cap) {
+    const rand = seeded(seed)
+    const steps = 90
+    const points = Array.from({ length: steps + 1 }, (_, i) => {
+      const u = i / steps
+      const wave = 0.5 + 0.26 * Math.sin(u * 6 + seed) + 0.16 * Math.sin(u * 15 + seed * 2) + 0.05 * Math.sin(u * 41 + seed)
+      return [-MARGIN + u * (W + MARGIN * 2), base - height * (wave + rand() * 0.05)]
+    })
+    shape(c, [...points, [W + MARGIN, base + 2], [-MARGIN, base + 2]])
+    c.fillStyle = gradient(c, 0, base - height, 0, base, colors)
+    c.fill()
+    c.save()
+    c.clip()
+    // 冠雪: 稜線に沿って上だけ白い
+    c.fillStyle = cap
+    shape(c, [...points, ...[...points].reverse().map(([x, y]) => [x, y + height * (0.06 + rand() * 0.16)])])
+    c.fill()
+    c.restore()
+  }
+
+  function pine(c, x, base, h, color, cap) {
+    for (let i = 0; i < 5; i++) {
+      const y = base - h * (0.1 + i * 0.17)
+      const w = h * 0.27 * (1 - i * 0.16)
+      const peak = y - h * 0.27
+      c.fillStyle = color
+      shape(c, [[x - w, y], [x - w * 0.4, y - h * 0.04], [x, peak], [x + w * 0.4, y - h * 0.04], [x + w, y]])
+      c.fill()
+      c.fillStyle = cap
+      shape(c, [[x - w * 0.95, y - 1], [x - w * 0.3, y - h * 0.1], [x, peak], [x - w * 0.12, y - h * 0.07]])
+      c.fill()
+    }
+  }
+
+  function eaves(c, x, y, half, h, color, cap) {
+    c.fillStyle = color
+    c.beginPath()
+    c.moveTo(x - half, y)
+    c.quadraticCurveTo(x - half * 0.5, y - h * 0.15, x - half * 0.35, y - h)
+    c.lineTo(x + half * 0.35, y - h)
+    c.quadraticCurveTo(x + half * 0.5, y - h * 0.15, x + half, y)
+    c.closePath()
+    c.fill()
+    c.strokeStyle = cap
+    c.lineWidth = Math.max(1, h * 0.16)
+    c.stroke()
+  }
+
+  function pagoda(c, x, base, s, p) {
+    for (let i = 0; i < 5; i++) {
+      const k = 1 - i * 0.13
+      const y = base - s * 0.62 * i
+      c.fillStyle = p.near
+      c.fillRect(x - s * 0.42 * k, y - s * 0.5, s * 0.84 * k, s * 0.52)
+      c.fillStyle = `rgba(255,185,90,${0.75 * p.window})`
+      ;[-0.22, 0.08].forEach((m) => c.fillRect(x + s * m * k, y - s * 0.36, s * 0.14 * k, s * 0.24))
+      eaves(c, x, y - s * 0.42, s * 0.85 * k, s * 0.26, p.near, p.cap)
+    }
+    c.fillStyle = p.near
+    c.fillRect(x - s * 0.02, base - s * 3.9, s * 0.04, s * 0.8)
+  }
+
+  function hall(c, x, base, s, p) {
+    glow(c, x, base - s * 0.4, s * 2.2, '255,170,80', 0.28 * p.window)
+    c.fillStyle = p.near
+    c.fillRect(x - s * 0.95, base - s * 0.75, s * 1.9, s * 0.76)
+    for (let i = 0; i < 6; i++) {
+      const wx = x - s * 0.8 + i * s * 0.28
+      c.fillStyle = gradient(c, 0, base - s * 0.55, 0, base - s * 0.1, [`rgba(255,214,130,${p.window})`, `rgba(240,140,60,${p.window})`])
+      c.fillRect(wx, base - s * 0.55, s * 0.2, s * 0.45)
+      c.fillStyle = p.near
+      c.fillRect(wx + s * 0.09, base - s * 0.55, s * 0.02, s * 0.45)
+      c.fillRect(wx, base - s * 0.34, s * 0.2, s * 0.02)
+    }
+    eaves(c, x, base - s * 0.66, s * 1.5, s * 0.75, p.near, p.cap)
+  }
+
+  // 石灯籠の位置。灯りの揺れは毎フレーム描く
+  const lanterns = (W, H) => {
+    const { r, ground } = layout(W, H)
+    return [[W * 0.09, ground + r * 1.05, r * 0.62], [W * 0.93, ground + r * 0.75, r * 0.5]]
+  }
+
+  function lantern(c, x, base, s, p) {
+    c.fillStyle = 'rgba(20,20,60,.25)'
+    c.beginPath()
+    c.ellipse(x + s * 0.25, base, s * 0.9, s * 0.14, 0, 0, TAU)
+    c.fill()
+    c.fillStyle = gradient(c, x - s * 0.5, 0, x + s * 0.5, 0, p.stone)
+    shape(c, [[x - s * 0.42, base], [x - s * 0.3, base - s * 0.2], [x + s * 0.3, base - s * 0.2], [x + s * 0.42, base]])
+    c.fill()
+    c.fillRect(x - s * 0.13, base - s * 1.05, s * 0.26, s * 0.88)
+    c.fillRect(x - s * 0.36, base - s * 1.15, s * 0.72, s * 0.13)
+    c.fillRect(x - s * 0.28, base - s * 1.6, s * 0.56, s * 0.46)
+    c.fillStyle = '#ffcf7a'
+    c.fillRect(x - s * 0.15, base - s * 1.52, s * 0.3, s * 0.32)
+    c.fillStyle = gradient(c, x - s * 0.5, 0, x + s * 0.5, 0, p.stone)
+    shape(c, [[x - s * 0.55, base - s * 1.56], [x - s * 0.14, base - s * 1.92], [x + s * 0.14, base - s * 1.92], [x + s * 0.55, base - s * 1.56]])
+    c.fill()
+    c.fillStyle = p.snow[0]
+    c.beginPath()
+    c.moveTo(x - s * 0.52, base - s * 1.61)
+    c.quadraticCurveTo(x - s * 0.2, base - s * 2.1, x, base - s * 2.08)
+    c.quadraticCurveTo(x + s * 0.2, base - s * 2.1, x + s * 0.52, base - s * 1.61)
+    c.quadraticCurveTo(x, base - s * 1.78, x - s * 0.52, base - s * 1.61)
+    c.fill()
+  }
+
+  function paintLand(c, W, H, p) {
+    const { ground, unit, r, x } = layout(W, H)
+    const rand = seeded(21)
+    ridge(c, W, ground, unit * 0.44, 1, p.far, p.cap)
+    c.fillStyle = gradient(c, 0, ground - unit * 0.2, 0, ground, [`${p.mist}0)`, `${p.mist}.4)`])
+    c.fillRect(-MARGIN, ground - unit * 0.2, W + MARGIN * 2, unit * 0.2)
+    ridge(c, W, ground, unit * 0.22, 4, p.mid, p.cap.replace(/[\d.]+\)$/, '.16)'))
+    pagoda(c, W * 0.9, ground, unit * 0.062, p)
+    const trees = Math.round(W / 26)
+    for (let i = 0; i < trees; i++) pine(c, (i + rand()) * (W / trees), ground + 3, unit * (0.07 + rand() * 0.1), p.near, p.cap.replace(/[\d.]+\)$/, '.22)'))
+    hall(c, W * 0.17, ground + 2, unit * 0.12, p)
+    c.fillStyle = gradient(c, 0, ground - unit * 0.05, 0, ground + 4, [`${p.mist}0)`, `${p.mist}.45)`])
+    c.fillRect(-MARGIN, ground - unit * 0.05, W + MARGIN * 2, unit * 0.05 + 4)
+
+    c.fillStyle = gradient(c, 0, ground, 0, H + MARGIN, p.snow)
+    c.fillRect(-MARGIN, ground, W + MARGIN * 2, H - ground + MARGIN)
+    // 雪面の起伏
+    for (let i = 0; i < 26; i++) {
+      const depth = rand()
+      c.save()
+      c.translate(rand() * W, ground + depth * (H - ground))
+      c.scale(1, 0.1 + depth * 0.05)
+      const w = unit * (0.1 + depth * 0.25)
+      const light = i % 2 === 0
+      glow(c, 0, 0, w, light ? '255,255,255' : '40,45,110', light ? 0.2 : 0.16)
+      c.restore()
+    }
+    // 参道の敷石
+    for (let i = 0; i < 7; i++) {
+      const k = i / 6
+      const y = ground + r * 0.35 + k * k * (H - ground) * 0.85
+      const w = r * (0.55 + k * 1.5)
+      c.fillStyle = `rgba(50,55,105,${0.16 + k * 0.1})`
+      c.beginPath()
+      c.ellipse(x - r * 0.7 - k * r * 0.9, y, w, w * 0.13, 0, 0, TAU)
+      c.fill()
+    }
+    c.fillStyle = 'rgba(25,28,80,.3)'
+    c.beginPath()
+    c.ellipse(x - r * 0.6, ground + r * 0.12, r * 3, r * 0.2, 0, 0, TAU)
+    c.fill()
+    lanterns(W, H).forEach(([lx, ly, s]) => lantern(c, lx, ly, s, p))
+  }
+
+  function paintVignette(c, W, H) {
+    const { x, y } = layout(W, H)
+    const far = Math.hypot(W, H) * 0.72
+    const fill = c.createRadialGradient(x, y, far * 0.35, x, y, far)
+    fill.addColorStop(0, 'rgba(2,3,18,0)')
+    fill.addColorStop(1, 'rgba(2,3,18,.62)')
+    c.fillStyle = fill
+    c.fillRect(-MARGIN, -MARGIN, W + MARGIN * 2, H + MARGIN * 2)
+  }
+
+  function build(W, H) {
+    const layer = (paint) => createLayer(W + MARGIN * 2, H + MARGIN * 2, paint, MARGIN, MARGIN)
+    layers = {
+      nightSky: layer((c) => paintSky(c, W, H, NIGHT, true)),
+      dawnSky: layer((c) => paintSky(c, W, H, DAWN, false)),
+      nightLand: layer((c) => paintLand(c, W, H, NIGHT)),
+      dawnLand: layer((c) => paintLand(c, W, H, DAWN)),
+      vignette: layer((c) => paintVignette(c, W, H)),
+    }
+  }
+
+  function put(g, W, H, layer, alpha) {
+    if (alpha <= 0) return
+    g.globalAlpha = alpha
+    g.drawImage(layer, -MARGIN, -MARGIN, W + MARGIN * 2, H + MARGIN * 2)
+    g.globalAlpha = 1
+  }
+
+  function sun(g, W, H, t, dawn) {
+    const { ground, unit } = layout(W, H)
+    const sx = W * 0.3
+    const sy = ground - dawn * unit * 0.44
+    g.save()
+    g.globalCompositeOperation = 'lighter'
+    glow(g, sx, sy, unit * 1.1, '255,170,90', dawn * 0.55)
+    g.translate(sx, sy)
+    g.rotate(t * 0.04)
+    const length = Math.hypot(W, H)
+    const ray = g.createRadialGradient(0, 0, unit * 0.1, 0, 0, length * 0.8)
+    ray.addColorStop(0, `rgba(255,215,140,${dawn * 0.3})`)
+    ray.addColorStop(1, 'rgba(255,190,120,0)')
+    g.fillStyle = ray
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * TAU
+      const w = 0.07 + 0.03 * Math.sin(t * 0.7 + i * 2)
+      shape(g, [[0, 0], [Math.cos(a - w) * length, Math.sin(a - w) * length], [Math.cos(a + w) * length, Math.sin(a + w) * length]])
+      g.fill()
+    }
+    g.restore()
+    g.fillStyle = gradient(g, 0, sy - unit * 0.1, 0, sy + unit * 0.1, ['#fff0b8', '#ff9a58', '#f4502f'])
     g.beginPath()
-    points.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)))
-    g.closePath()
+    g.arc(sx, sy, unit * 0.1, 0, TAU)
     g.fill()
   }
 
-  function ridge(g, W, H, base, height, seed) {
-    g.beginPath()
-    g.moveTo(0, H)
-    for (let i = 0; i <= 40; i++) {
-      const u = i / 40
-      g.lineTo(u * W, base - height * (0.5 + 0.3 * Math.sin(u * 7 + seed) + 0.2 * Math.sin(u * 17 + seed * 2)))
-    }
-    g.lineTo(W, H)
-    g.fill()
+  function cranes(g, W, H, t, dawn) {
+    const { unit } = layout(W, H)
+    g.strokeStyle = `rgba(255,250,245,${Math.min(1, dawn * 1.4)})`
+    g.lineWidth = Math.max(1.5, unit * 0.004)
+    g.lineCap = 'round'
+    ;[[0, 0], [-0.07, 0.035], [-0.14, 0.08], [-0.06, -0.045], [-0.13, -0.075]].forEach(([dx, dy], i) => {
+      const s = unit * 0.034
+      const cx = W * (0.05 + ((t * 0.035) % 1.3)) + dx * unit
+      const cy = H * 0.24 + dy * unit + Math.sin(t * 0.8 + i) * 4
+      const flap = Math.sin(t * 5 + i * 0.9) * s * 0.6
+      g.beginPath()
+      g.moveTo(cx - s, cy - flap)
+      g.quadraticCurveTo(cx - s * 0.4, cy - flap * 0.6 - s * 0.2, cx, cy)
+      g.quadraticCurveTo(cx + s * 0.4, cy - flap * 0.6 - s * 0.2, cx + s, cy - flap)
+      g.moveTo(cx - s * 0.5, cy + s * 0.12)
+      g.lineTo(cx + s * 0.75, cy - s * 0.12)
+      g.stroke()
+    })
   }
 
   // dawn: 0=深夜, 1=初日の出
   function background(g, W, H, t, dawn) {
     const { ground, unit } = layout(W, H)
-    const sky = g.createLinearGradient(0, 0, 0, ground)
-    sky.addColorStop(0, mix([7, 11, 34], [66, 104, 170], dawn))
-    sky.addColorStop(0.65, mix([24, 30, 74], [242, 150, 110], dawn))
-    sky.addColorStop(1, mix([42, 46, 98], [255, 214, 140], dawn))
-    g.fillStyle = sky
-    g.fillRect(-60, -60, W + 120, H + 120)
-
-    g.fillStyle = `rgba(255,255,255,${0.7 * (1 - dawn)})`
-    for (let i = 0; i < 50; i++) g.fillRect((i * 197) % W, (i * 71) % (ground * 0.7), 1.5, 1.5)
-    g.fillStyle = `rgba(255,240,200,${1 - dawn})`
-    g.beginPath()
-    g.arc(W * 0.14, H * 0.2, unit * 0.05, 0, Math.PI * 2)
-    g.fill()
-
+    put(g, W, H, layers.nightSky, 1)
+    put(g, W, H, layers.dawnSky, dawn)
+    if (dawn < 1) {
+      for (let i = 0; i < 36; i++) {
+        const twinkle = Math.pow(0.5 + 0.5 * Math.sin(t * (0.8 + (i % 5) * 0.35) + i * 2.4), 3)
+        g.fillStyle = `rgba(255,250,235,${twinkle * (1 - dawn)})`
+        const size = 1 + (i % 3) * 0.6
+        const x = (i * 197.3) % W
+        const y = (i * 83.7) % (ground * 0.6)
+        g.fillRect(x - size * 1.6, y - 0.3, size * 3.2, 0.6)
+        g.fillRect(x - 0.3, y - size * 1.6, 0.6, size * 3.2)
+      }
+      for (let i = 0; i < 5; i++) {
+        const w = unit * (0.45 + (i % 3) * 0.15)
+        cloud(g, ((i * 331 + t * (5 + i * 2)) % (W + w * 2)) - w, H * (0.12 + i * 0.07), w, `rgba(140,150,215,${0.16 * (1 - dawn)})`)
+      }
+    }
     if (dawn > 0) {
-      const sunX = W * 0.3
-      const sunY = ground - dawn * unit * 0.42
-      const glow = g.createRadialGradient(sunX, sunY, 0, sunX, sunY, unit * 0.7)
-      glow.addColorStop(0, `rgba(255,240,190,${dawn})`)
-      glow.addColorStop(1, 'rgba(255,200,120,0)')
-      g.fillStyle = glow
-      g.fillRect(0, 0, W, H)
-      g.fillStyle = '#ff5a3c'
-      g.beginPath()
-      g.arc(sunX, sunY, unit * 0.1, 0, Math.PI * 2)
-      g.fill()
+      sun(g, W, H, t, dawn)
+      cranes(g, W, H, t, dawn)
     }
-
-    g.fillStyle = mix([20, 26, 62], [150, 100, 120], dawn)
-    ridge(g, W, H, ground, unit * 0.3, 1)
-    g.fillStyle = mix([12, 16, 42], [96, 66, 92], dawn)
-    ridge(g, W, H, ground, unit * 0.16, 4)
-    hall(g, W * 0.17, ground, unit * 0.13, dawn)
-
-    const snow = g.createLinearGradient(0, ground, 0, H)
-    snow.addColorStop(0, mix([150, 162, 205], [255, 240, 226], dawn))
-    snow.addColorStop(1, mix([58, 66, 118], [226, 178, 170], dawn))
-    g.fillStyle = snow
-    g.fillRect(-60, ground, W + 120, H - ground + 60)
-  }
-
-  // 遠くの本堂
-  function hall(g, x, ground, s, dawn) {
-    g.fillStyle = mix([8, 10, 28], [70, 44, 56], dawn)
-    g.fillRect(x - s * 0.8, ground - s * 0.8, s * 1.6, s * 0.8)
-    polygon(g, [[x - s * 1.4, ground - s * 0.7], [x - s * 0.5, ground - s * 1.4], [x + s * 0.5, ground - s * 1.4], [x + s * 1.4, ground - s * 0.7]])
-    g.fillStyle = `rgba(255,190,90,${0.9 - dawn * 0.6})`
-    ;[-0.5, -0.1, 0.3].forEach((k) => g.fillRect(x + s * k, ground - s * 0.5, s * 0.2, s * 0.3))
-  }
-
-  function snowfall(g, W, H, t) {
-    g.fillStyle = 'rgba(255,255,255,.8)'
-    for (let i = 0; i < 70; i++) {
-      const size = 1.5 + (i % 4) * 0.7
-      const x = (i * 137 + t * (8 + (i % 5) * 4) + Math.sin(t + i) * 20) % W
-      g.beginPath()
-      g.arc(x, (i * 89 + t * (22 + (i % 7) * 7)) % H, size, 0, Math.PI * 2)
-      g.fill()
-    }
-  }
-
-  function tower(g, W, H) {
-    const { x, r, beam, ground } = layout(W, H)
-    const left = x - r * 3.1
-    const right = x + r * 1.7
-    g.fillStyle = '#4a2c1a'
-    ;[left, right].forEach((px) => g.fillRect(px - r * 0.12, beam, r * 0.24, ground - beam))
-    g.fillStyle = '#5d3a22'
-    g.fillRect(left - r * 0.35, beam, right - left + r * 0.7, r * 0.2)
-    g.fillStyle = '#8d8f9c'
-    ;[left, right].forEach((px) => g.fillRect(px - r * 0.25, ground - r * 0.12, r * 0.5, r * 0.16))
-
-    const mid = (left + right) / 2
-    const half = (right - left) / 2
-    const eave = beam - r * 0.05
-    const roof = (lift, scale) => {
-      g.beginPath()
-      g.moveTo(mid - half * 1.35 * scale, eave - r * 0.15 - lift)
-      g.quadraticCurveTo(mid - half * 0.7, eave - r * 0.25 - lift, mid - half * 0.45, eave - r * 0.85 - lift)
-      g.lineTo(mid + half * 0.45, eave - r * 0.85 - lift)
-      g.quadraticCurveTo(mid + half * 0.7, eave - r * 0.25 - lift, mid + half * 1.35 * scale, eave - r * 0.15 - lift)
-      g.lineTo(mid + half * 1.2, eave)
-      g.lineTo(mid - half * 1.2, eave)
-      g.closePath()
-      g.fill()
-    }
-    g.fillStyle = '#e8edfb'
-    roof(r * 0.12, 1)
-    g.fillStyle = '#26283a'
-    roof(0, 1)
-  }
-
-  // heat: 0〜1。貯まるほど鐘が赤く光る
-  function bell(g, W, H, angle, heat) {
-    const { x, r, top, beam } = layout(W, H)
+    put(g, W, H, layers.nightLand, 1)
+    put(g, W, H, layers.dawnLand, dawn)
     g.save()
-    g.translate(x, beam + r * 0.2)
-    g.rotate(angle)
-    g.strokeStyle = '#2a2a2a'
-    g.lineWidth = r * 0.09
-    g.beginPath()
-    g.moveTo(0, 0)
-    g.lineTo(0, top - beam - r * 0.2)
-    g.stroke()
-    g.translate(0, top - beam - r * 0.2)
-
-    if (heat > 0) {
-      g.shadowColor = `rgba(255,140,40,${heat})`
-      g.shadowBlur = r * 0.9 * heat
-    }
-    const metal = g.createLinearGradient(-r, 0, r, 0)
-    metal.addColorStop(0, mix([47, 74, 63], [150, 60, 30], heat * 0.8))
-    metal.addColorStop(0.35, mix([140, 170, 150], [255, 190, 110], heat * 0.8))
-    metal.addColorStop(1, mix([30, 50, 43], [110, 40, 25], heat * 0.8))
-    g.fillStyle = metal
-    g.beginPath()
-    g.moveTo(-r, r * 2)
-    g.bezierCurveTo(-r * 0.82, r * 1.3, -r * 0.92, r * 0.02, -r * 0.3, 0)
-    g.lineTo(r * 0.3, 0)
-    g.bezierCurveTo(r * 0.92, r * 0.02, r * 0.82, r * 1.3, r, r * 2)
-    g.closePath()
-    g.fill()
-    g.shadowBlur = 0
-
-    g.save()
-    g.clip()
-    g.fillStyle = 'rgba(10,25,20,.45)'
-    ;[0.42, 0.5, 1.4, 1.48, 1.86].forEach((k) => g.fillRect(-r, r * k, r * 2, r * 0.035))
-    g.fillRect(-r * 0.03, r * 0.5, r * 0.06, r * 0.12)
-    ;[0.18, 0.3].forEach((k) => [-0.5, -0.3, -0.1, 0.1, 0.3, 0.5].forEach((m) => {
-      g.beginPath()
-      g.arc(r * m, r * k, r * 0.035, 0, Math.PI * 2)
-      g.fill()
-    }))
-    g.restore()
-
-    g.fillStyle = '#e3c878'
-    g.font = `bold ${r * 0.32}px serif`
-    g.fillText('除', 0, r * 0.82)
-    g.fillText('夜', 0, r * 1.16)
-    g.fillStyle = 'rgba(227,200,120,.45)'
-    g.beginPath()
-    g.arc(-r * 0.72, r * 1.65, r * 0.12, 0, Math.PI * 2)
-    g.fill()
-    g.restore()
-  }
-
-  // pull: 0=鐘に当たる位置。1で通常の待機位置、それ以上は溜め
-  function hammer(g, W, H, pull) {
-    const { x, y, r, beam } = layout(W, H)
-    const tip = x - r * (0.9 + pull * 0.6)
-    const rest = x - r * 1.5
-    const sy = y + r * 0.45 - Math.abs(pull - 1) * r * 0.06
-    g.strokeStyle = '#d8c48a'
-    g.lineWidth = Math.max(2, r * 0.03)
-    ;[0.3, 1.1].forEach((k) => {
-      g.beginPath()
-      g.moveTo(rest - r * k, beam + r * 0.2)
-      g.lineTo(tip - r * k, sy)
-      g.stroke()
+    g.globalCompositeOperation = 'lighter'
+    lanterns(W, H).forEach(([x, y, s], i) => {
+      const flicker = 0.75 + 0.15 * Math.sin(t * 9 + i * 3) + 0.1 * Math.sin(t * 23 + i)
+      glow(g, x, y - s * 1.36, s * 2.8, '255,165,70', 0.6 * flicker * (1 - dawn * 0.7))
     })
-    const wood = g.createLinearGradient(0, sy - r * 0.16, 0, sy + r * 0.16)
-    wood.addColorStop(0, '#c08a52')
-    wood.addColorStop(1, '#75461f')
-    g.fillStyle = wood
-    g.fillRect(tip - r * 1.4, sy - r * 0.16, r * 1.4, r * 0.32)
-    g.fillStyle = '#e6bd85'
-    g.fillRect(tip - r * 0.08, sy - r * 0.16, r * 0.08, r * 0.32)
+    g.restore()
   }
 
-  return { layout, background, snowfall, tower, bell, hammer }
+  const vignette = (g, W, H, alpha) => put(g, W, H, layers.vignette, alpha)
+
+  return { FONT, TAU, layout, build, background, vignette, createLayer, gradient, glow, shape, seeded }
 })()

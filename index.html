@@ -6,46 +6,50 @@
 <title>煩悩ふきとばし 除夜の鐘</title>
 <style>
   * { margin: 0; box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-  body { overflow: hidden; background: #070b22; color: #fff; font-family: serif; touch-action: none; }
+  [hidden] { display: none !important; }
+  body { overflow: hidden; background: #03061a; color: #fff; font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; touch-action: none; }
   canvas { display: block; width: 100vw; height: 100dvh; }
-  #hud { position: fixed; top: 8px; width: 100%; text-align: center; pointer-events: none; text-shadow: 0 0 6px #070b22, 0 2px 4px #070b22; }
-  #count { font-size: 52px; line-height: 1; font-weight: bold; color: #ffd36b; }
-  #bottom { position: fixed; bottom: 16px; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-  button { font: bold 17px serif; padding: 12px 26px; border-radius: 40px; border: 2px solid #ffd36b; background: #2a1d4a; color: #fff; cursor: pointer; touch-action: none; }
-  .panel { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: rgba(5, 8, 25, .72); text-align: center; padding: 20px; }
-  #quit { position: fixed; top: 10px; right: 10px; width: 44px; height: 44px; padding: 0; font-size: 22px; border-color: #8a76b8; opacity: .7; }
-  .panel { overflow-y: auto; touch-action: pan-y; }
-  .panel p { font-size: clamp(14px, 4vw, 17px); }
-  #title > :first-child, #end > :first-child { margin-top: auto; }
-  #title > :last-child, #end > :last-child { margin-bottom: auto; }
-  #title { justify-content: flex-start; }
+  #hud { position: fixed; top: 10px; width: 100%; text-align: center; pointer-events: none; letter-spacing: .12em; font-size: 15px; text-shadow: 0 0 8px #03061a, 0 2px 4px #03061a; }
+  #count { font-size: 54px; line-height: 1; font-weight: bold; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+  #count, h1 { background: linear-gradient(#fffbe6 10%, #ffd873 50%, #d98f2b 90%); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 2px 5px rgba(3, 6, 26, .9)); }
+  #meter { width: min(300px, 70vw); height: 4px; border-radius: 2px; background: linear-gradient(90deg, #ffe08a, #ff7a3a) no-repeat left / calc(var(--level, 0) * 100%) 100%, rgba(255, 255, 255, .15); }
+  button { font: bold 17px "Hiragino Mincho ProN", "Yu Mincho", serif; letter-spacing: .06em; padding: 13px 30px; border-radius: 6px; border: 1px solid #f0c86a; outline: 1px solid rgba(240, 200, 106, .35); outline-offset: 3px; background: linear-gradient(#9d2b34, #5f1220); color: #fff6dc; box-shadow: 0 6px 18px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .25); cursor: pointer; touch-action: none; transition: transform .12s, filter .12s; }
+  button:hover { filter: brightness(1.18); }
+  button:active { transform: translateY(2px) scale(.98); }
+  button:focus-visible { outline: 3px solid #fff3c0; }
+  button:disabled { opacity: .5; cursor: default; }
+  button.sub, #quit { background: rgba(16, 18, 52, .75); border-color: #8f93c4; outline: none; font-size: 14px; padding: 9px 20px; }
+  #quit { position: fixed; top: 10px; right: 10px; width: 44px; height: 44px; padding: 0; font-size: 22px; border-radius: 50%; opacity: .75; }
+  .panel { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 20px; text-align: center; overflow-y: auto; touch-action: pan-y; background: radial-gradient(ellipse at center, rgba(4, 6, 26, .84) 0%, rgba(4, 6, 26, .62) 60%, rgba(4, 6, 26, .4) 100%); animation: appear .6s ease-out; }
+  .panel > :first-child { margin-top: auto; }
+  .panel > :last-child { margin-bottom: auto; }
+  .panel p { font-size: clamp(14px, 4vw, 17px); line-height: 1.8; }
+  #end { background: radial-gradient(ellipse at center, rgba(40, 8, 22, .78) 0%, rgba(40, 8, 22, .45) 55%, rgba(40, 8, 22, .1) 100%); text-shadow: 0 2px 8px #2a0612; }
+  h1 { font-size: clamp(32px, 8.5vw, 64px); line-height: 1.35; letter-spacing: .08em; }
   label { font-size: 14px; }
-  textarea { display: block; width: min(320px, 80vw); margin-top: 6px; padding: 8px 12px; font: 16px serif; color: #fff; background: rgba(20, 16, 50, .85); border: 1px solid #8a76b8; border-radius: 10px; resize: none; user-select: text; -webkit-user-select: text; }
-  button:disabled { opacity: .5; }
-  button.sub { font-size: 14px; padding: 8px 18px; border-color: #8a76b8; }
-  #end-text { font-size: 20px; font-weight: bold; }
-  #result { list-style: none; padding: 0; line-height: 1.8; }
+  textarea { display: block; width: min(340px, 80vw); margin-top: 8px; padding: 10px 14px; font: 16px "Hiragino Mincho ProN", "Yu Mincho", serif; color: #fff; background: rgba(10, 12, 40, .8); border: 1px solid #8f93c4; border-radius: 6px; resize: none; user-select: text; -webkit-user-select: text; }
+  #end-text { font-size: 20px !important; font-weight: bold; }
+  #result { list-style: none; padding: 0; line-height: 1.9; }
   #status { min-height: 1.5em; font-weight: bold; color: #ffe08a; }
-  .panel[hidden] { display: none; }
-  #end { background: rgba(40, 10, 20, .6); text-shadow: 0 2px 8px #3a0c12; }
-  h1 { font-size: clamp(26px, 7vw, 52px); color: #ffd36b; }
+  @keyframes appear { from { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .panel { animation: none; } button { transition: none; } }
 </style>
 </head>
 <body>
 <canvas id="stage"></canvas>
 <div id="hud"><div>残りの煩悩 <span id="count">108</span></div></div>
-<div id="bottom"><meter id="meter" min="0" max="1" hidden></meter><button id="blow" hidden>ふーーっ</button></div>
 <button id="quit" aria-label="やめてタイトルへ" hidden>×</button>
 <div class="panel" id="title">
   <h1>煩悩ふきとばし<br>除夜の鐘</h1>
-  <p>息を吹いて貯め、途切れたら鐘を連打！<br>一息で108の煩悩を吹き飛ばせるか。</p>
-  <label>今年の煩悩（1行に1つ。先頭が親玉になる。保存はされない）
+  <p>息を吹きかけ、力を込める。<br>息が途切れた時、鐘が鳴る。</p>
+  <label>今年の煩悩（1行に1つ・保存されない）
     <textarea id="words" rows="3" maxlength="300" placeholder="例：深夜のラーメン"></textarea>
   </label>
-  <button id="solo">ひとりで108に挑む</button>
-  <button id="duel">みんなで一息勝負</button>
-  <label class="check"><input type="checkbox" id="no-mic"> マイクなしで遊ぶ（ボタンかSpaceを長押し）</label>
+  <button id="solo">一人で挑む</button>
+  <button id="duel">一息勝負</button>
   <p id="status" role="status"></p>
+  <div id="meter" hidden></div>
+  <button id="no-mic" class="sub" hidden>画面の長押しで遊ぶ</button>
 </div>
 <div class="panel" id="end" hidden>
   <h1 id="end-title"></h1>
@@ -59,6 +63,10 @@
 <script src="store.js"></script>
 <script src="audio.js"></script>
 <script src="scene.js"></script>
+<script src="tower.js"></script>
+<script src="spirits.js"></script>
+<script src="effects.js"></script>
+<script src="stage.js"></script>
 <script src="main.js"></script>
 </body>
 </html>

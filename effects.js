@@ -1,0 +1,205 @@
+// 粒子・雪・数珠・波紋・風。配列は毎回新しく作って返す。
+const Effects = (() => {
+  const { TAU, FONT, layout, createLayer } = Scene
+  const MAX_PARTICLES = 700
+  const COLORS = { gold: '255,205,100', ember: '255,120,40', white: '225,235,255', violet: '175,115,255' }
+  const PETALS = ['#ffd7e0', '#ffb3c6', '#fff3f0', '#f7c948']
+  const rand = (min, max) => min + Math.random() * (max - min)
+
+  const dots = Object.fromEntries(Object.entries(COLORS).map(([name, rgb]) => [name, createLayer(32, 32, (c) => {
+    const fill = c.createRadialGradient(0, 0, 0, 0, 0, 16)
+    fill.addColorStop(0, 'rgba(255,255,255,1)')
+    fill.addColorStop(0.25, `rgba(${rgb},.9)`)
+    fill.addColorStop(1, `rgba(${rgb},0)`)
+    c.fillStyle = fill
+    c.fillRect(-16, -16, 32, 32)
+  }, 16, 16)]))
+
+  // 角度の範囲に粒を飛ばす
+  const burst = (x, y, count, { color = 'gold', speed, angle = 0, spread = Math.PI, size = 7, life = 0.8, gravity = 0 }) =>
+    Array.from({ length: count }, () => {
+      const a = angle + rand(-spread, spread)
+      const v = speed * rand(0.25, 1)
+      return { kind: 'glow', color, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, gravity, size: size * rand(0.5, 1.3), life: life * rand(0.6, 1.2), age: 0 }
+    })
+
+  // 息が鐘へ吸い込まれる
+  function inhale(W, H, power) {
+    const { x, y, unit } = layout(W, H)
+    const a = rand(0, TAU)
+    const d = unit * rand(0.4, 0.75)
+    const life = rand(0.45, 0.75)
+    return {
+      kind: 'glow', color: Math.random() < power ? 'ember' : 'white', x: x + Math.cos(a) * d, y: y + Math.sin(a) * d,
+      vx: (-Math.cos(a) * d) / life - Math.sin(a) * unit * 0.3, vy: (-Math.sin(a) * d) / life + Math.cos(a) * unit * 0.3, gravity: 0, size: rand(4, 10), life, age: 0,
+    }
+  }
+
+  // 撞くたびに軒から落ちる雪
+  function roofSnow(W, H, count) {
+    const { x, r, beam, unit } = layout(W, H)
+    return Array.from({ length: count }, () => ({
+      kind: 'snow', x: x + r * rand(-3.8, 2.4), y: beam - r * rand(0.05, 0.25), vx: rand(-20, 20), vy: rand(0, 40), gravity: unit * 0.9, size: rand(1.5, 4.5), life: 1.1, age: 0,
+    }))
+  }
+
+  const petal = (W) => ({
+    kind: 'petal', color: PETALS[Math.floor(rand(0, PETALS.length))], x: rand(-W * 0.2, W), y: -20, vx: rand(20, 70), vy: rand(50, 110), gravity: 0, size: rand(4, 9), life: 12, age: 0, spin: rand(1, 4),
+  })
+
+  const step = (particles, dt) => particles
+    .map((p) => ({ ...p, age: p.age + dt, x: p.x + p.vx * dt, y: p.y + p.vy * dt, vy: p.vy + p.gravity * dt }))
+    .filter((p) => p.age < p.life)
+    .slice(-MAX_PARTICLES)
+
+  function draw(g, particles, t) {
+    g.save()
+    particles.filter((p) => p.kind !== 'glow').forEach((p) => {
+      const fade = Math.min(1, (p.life - p.age) * 2)
+      if (p.kind === 'snow') {
+        g.fillStyle = `rgba(240,245,255,${0.9 * fade})`
+        g.beginPath()
+        g.arc(p.x, p.y, p.size, 0, TAU)
+        g.fill()
+        return
+      }
+      g.save()
+      g.translate(p.x + Math.sin(t * p.spin + p.size) * 14, p.y)
+      g.rotate(t * p.spin)
+      g.scale(1, 0.35 + 0.65 * Math.abs(Math.sin(t * p.spin * 1.3)))
+      g.fillStyle = p.color
+      g.beginPath()
+      g.ellipse(0, 0, p.size, p.size * 0.65, 0, 0, TAU)
+      g.fill()
+      g.restore()
+    })
+    g.globalCompositeOperation = 'lighter'
+    particles.filter((p) => p.kind === 'glow').forEach((p) => {
+      const k = 1 - p.age / p.life
+      const size = p.size * (0.5 + k)
+      g.globalAlpha = k
+      g.drawImage(dots[p.color], p.x - size, p.y - size, size * 2, size * 2)
+    })
+    g.restore()
+  }
+
+  // 奥行きのある雪。手前ほど大きく速く、ぼける
+  const createSnow = (W, H) => Array.from({ length: Math.round(Math.min(170, 70 + W / 10)) }, () => {
+    const depth = Math.pow(Math.random(), 2.2)
+    return { x: rand(0, W), y: rand(0, H), depth, phase: rand(0, TAU) }
+  })
+
+  const wrap = (v, size) => ((v % size) + size) % size
+
+  const stepSnow = (snow, W, H, dt, t, wind, slow) => snow.map((s) => ({
+    ...s,
+    x: wrap(s.x + (Math.sin(t * 0.9 + s.phase) * 14 + wind * 900 * (0.4 + s.depth)) * dt * slow, W),
+    y: wrap(s.y + (26 + s.depth * 95) * dt * slow, H),
+  }))
+
+  function drawSnow(g, snow) {
+    snow.forEach((s) => {
+      if (s.depth > 0.72) {
+        const size = 5 + s.depth * 7
+        g.globalAlpha = 0.4
+        g.drawImage(dots.white, s.x - size, s.y - size, size * 2, size * 2)
+        g.globalAlpha = 1
+        return
+      }
+      g.fillStyle = `rgba(245,248,255,${0.35 + s.depth * 0.6})`
+      g.beginPath()
+      g.arc(s.x, s.y, 0.8 + s.depth * 2.2, 0, TAU)
+      g.fill()
+    })
+  }
+
+  const beadPosition = (W, H, i, total) => {
+    const { x, y, r } = layout(W, H)
+    const a = Math.PI / 2 + (i / total) * TAU
+    return [x + Math.cos(a) * r * 1.92, y - r * 0.2 + Math.sin(a) * r * 1.92]
+  }
+
+  // 数珠のゲージ。残りの煩悩が玉の数、貯めた分だけ灯り、撞くたびに1つ弾ける
+  function beads(g, W, H, t, { total, cleared, lit, full }) {
+    const { r } = layout(W, H)
+    const size = r * 0.048
+    for (let i = cleared; i < total; i++) {
+      const [x, y] = beadPosition(W, H, i, total)
+      const on = i < cleared + lit
+      g.fillStyle = on ? '#ffb347' : 'rgba(58,32,40,.85)'
+      g.beginPath()
+      g.arc(x, y, size, 0, TAU)
+      g.fill()
+      g.fillStyle = on ? '#fff6d6' : 'rgba(255,235,220,.4)'
+      g.beginPath()
+      g.arc(x - size * 0.3, y - size * 0.35, size * 0.32, 0, TAU)
+      g.fill()
+    }
+    if (lit === 0) return
+    g.save()
+    g.globalCompositeOperation = 'lighter'
+    const pulse = full ? 1.5 + 0.6 * Math.sin(t * 22) : 1
+    for (let i = cleared; i < cleared + lit; i++) {
+      const [x, y] = beadPosition(W, H, i, total)
+      const head = i === cleared + lit - 1 ? 2.2 : 1
+      const s = size * 3 * pulse * head
+      g.globalAlpha = 0.6
+      g.drawImage(full ? dots.ember : dots.gold, x - s, y - s, s * 2, s * 2)
+    }
+    g.restore()
+  }
+
+  function ripple(g, s, unit) {
+    const k = 1 - s.age / s.life
+    const radius = s.age * unit * (s.big ? 2.4 : 1.5)
+    const width = unit * (s.big ? 0.2 : 0.06) * k + 1
+    const inner = Math.max(0, radius - width)
+    const fill = g.createRadialGradient(s.x, s.y, inner, s.x, s.y, radius + width * 0.25)
+    fill.addColorStop(0, 'rgba(255,200,110,0)')
+    fill.addColorStop(0.8, `rgba(255,226,160,${k * s.alpha})`)
+    fill.addColorStop(1, 'rgba(255,245,220,0)')
+    g.fillStyle = fill
+    g.beginPath()
+    g.arc(s.x, s.y, radius + width * 0.25, 0, TAU)
+    g.arc(s.x, s.y, inner, 0, TAU, true)
+    g.fill()
+  }
+
+  function wind(g, W, H, t, strength) {
+    g.save()
+    g.lineCap = 'round'
+    for (let i = 0; i < 24; i++) {
+      const y = (i * 97.3) % H
+      const length = 90 + (i % 5) * 45
+      const x = ((t * (800 + (i % 7) * 160) + i * 211) % (W + length * 2)) - length
+      const line = g.createLinearGradient(x, 0, x + length, 0)
+      line.addColorStop(0, 'rgba(210,230,255,0)')
+      line.addColorStop(1, `rgba(225,240,255,${strength * 0.55})`)
+      g.strokeStyle = line
+      g.lineWidth = 1 + (i % 3)
+      g.beginPath()
+      g.moveTo(x, y)
+      g.quadraticCurveTo(x + length * 0.5, y - 14, x + length, y)
+      if (i % 4 === 0) g.bezierCurveTo(x + length + 26, y + 8, x + length + 20, y - 24, x + length + 4, y - 15)
+      g.stroke()
+    }
+    g.restore()
+  }
+
+  function number(g, x, y, value, size, hot) {
+    g.save()
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.translate(x, y)
+    g.font = `bold ${size}px ${FONT}`
+    g.lineJoin = 'round'
+    g.lineWidth = size * 0.2
+    g.strokeStyle = hot ? 'rgba(110,15,5,.9)' : 'rgba(10,10,40,.85)'
+    g.strokeText(value, 0, 0)
+    g.fillStyle = Scene.gradient(g, 0, -size * 0.45, 0, size * 0.45, hot ? ['#fffbe0', '#ffb648', '#ff5a2a'] : ['#fffdf0', '#ffe08a', '#e8a63c'])
+    g.fillText(value, 0, 0)
+    g.restore()
+  }
+
+  return { burst, inhale, roofSnow, petal, step, draw, createSnow, stepSnow, drawSnow, beads, beadPosition, ripple, wind, number }
+})()
