@@ -23,13 +23,16 @@ function finish() {
   if (cleared) (Theme.pop ? Sound.fanfare : Sound.sunrise)(1.8)
   const before = Store.best()
   Store.record(state.best)
-  setTimeout(() => showEnd(before), cleared ? 4200 : 1500)
+  if (!cleared && Theme.pop) Sound.tease(Stage.JEER_AFTER)
+  setTimeout(() => showEnd(before), cleared ? 4200 : 2600)
 }
 
 function showEnd(before) {
   const improved = before > 0 && state.best > before
   $('end-title').textContent = `${state.best}連打`
-  $('end-text').textContent = `「${Logic.rankOf(state.best)}」`
+  const rest = Logic.TOTAL - state.best
+  $('end-text').textContent = `「${Logic.rankOf(state.best)}」${rest > 0 && rest <= 18 ? ` あと${rest}打` : ''}`
+  Share.prepare(state.best, Logic.rankOf(state.best))
   $('result').textContent = improved ? `自己ベスト更新 ${before} → ${state.best}` : `自己ベスト ${Math.max(before, state.best)}連打`
   $('end').hidden = false
 }
@@ -39,8 +42,11 @@ function playPop() {
   const final = state.phase === 'done'
   const milestone = Logic.milestoneOf(state.struck)
   if (state.struck === 1) Sound.blast(state.queue / Logic.TOTAL)
-  if (final) Sound.drop()
-  else Sound.chime(state.struck - 1)
+  if (final) {
+    Sound.bell(true)
+    Sound.drop()
+  } else if (state.struck <= 4) Sound.bell(false, 0, true)
+  else Sound.tap(state.struck)
   if (milestone && !final) Sound.milestone(milestone)
   if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(final ? 300 : milestone ? 60 : 15)
 }
@@ -59,8 +65,8 @@ function updateRules(dt) {
   const result = Logic.step(state, dt, { blowing, strength: useMic ? Logic.strengthOf(ear) : HOLD_STRENGTH })
   state = result.state
   if (result.strikes) {
-    Sound.bell(state.phase === 'done', Math.min(1, state.struck / 30))
     if (Theme.pop) playPop()
+    else Sound.bell(state.phase === 'done', Math.min(1, state.struck / 30))
     Stage.strike(state)
     bumpCount()
   }
@@ -189,6 +195,18 @@ function showMicInfo() {
   }, 100)
 }
 
+function applyMute(muted) {
+  Sound.setMuted(muted)
+  $('mute').setAttribute('aria-pressed', muted)
+}
+
+$('mute').addEventListener('click', (e) => {
+  e.currentTarget.blur()
+  const muted = !Store.muted()
+  Store.setMuted(muted)
+  applyMute(muted)
+})
+$('share').addEventListener('click', Share.send)
 $('start').addEventListener('click', () => start(true))
 $('no-mic').addEventListener('click', () => start(false))
 $('back').addEventListener('click', backToTitle)
@@ -201,6 +219,7 @@ window.addEventListener('keydown', (e) => { if (playing && e.code === 'Space') {
 window.addEventListener('keyup', (e) => { if (e.code === 'Space') holding = false })
 window.addEventListener('resize', Stage.resize)
 if (new URLSearchParams(location.search).has('mic')) showMicInfo()
+applyMute(Store.muted())
 Stage.resize()
 Stage.reset()
 requestAnimationFrame(frame)

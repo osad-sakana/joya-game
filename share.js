@@ -1,0 +1,70 @@
+// 結果を1枚の絵にして共有する。絵は舞台の canvas をそのまま使い、文字を重ねる。
+const Share = (() => {
+  const PAGE = 'https://osad-sakana.github.io/joya-game/'
+  const WIDTH = 1080
+  let card = null // 作り終えた画像。共有はタップ直後に呼ぶ必要があるため、先に用意する
+  let message = ''
+
+  function label(g, text, x, y, size, color) {
+    g.font = `bold ${size}px ${Scene.FONT}`
+    g.lineJoin = 'round'
+    g.lineWidth = size * 0.28
+    g.strokeStyle = Theme.ink
+    g.strokeText(text, x, y)
+    g.fillStyle = color
+    g.fillText(text, x, y)
+  }
+
+  function paint(stage, score, rank) {
+    const ratio = Math.min(1.4, stage.width / stage.height)
+    const canvas = document.createElement('canvas')
+    canvas.width = WIDTH
+    canvas.height = Math.round(WIDTH / ratio)
+    const g = canvas.getContext('2d')
+    const cropped = stage.height * ratio
+    g.drawImage(stage, (stage.width - cropped) / 2, 0, cropped, stage.height, 0, 0, canvas.width, canvas.height)
+    const { ground } = Scene.layout(window.innerWidth, window.innerHeight)
+    const top = (ground / window.innerHeight) * canvas.height
+    const room = canvas.height - top
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    label(g, `${score}連打`, WIDTH / 2, top + room * 0.36, room * 0.3, '#ffe14d')
+    label(g, `「${rank}」`, WIDTH / 2, top + room * 0.63, room * 0.13, '#ffffff')
+    label(g, '煩悩ふきとばし 除夜の鐘', WIDTH / 2, top + room * 0.85, room * 0.1, '#ffffff')
+    return canvas
+  }
+
+  // toBlob は完了が遅れることがあり、共有のタップに間に合わないため使わない
+  function toFile(canvas) {
+    const bytes = atob(canvas.toDataURL('image/jpeg', 0.92).split(',')[1])
+    return new File([Uint8Array.from(bytes, (c) => c.charCodeAt(0))], 'joya.jpg', { type: 'image/jpeg' })
+  }
+
+  function prepare(score, rank) {
+    message = `一息で除夜の鐘を${score}連打「${rank}」\n#煩悩ふきとばし\n${PAGE}`
+    card = toFile(paint(document.getElementById('stage'), score, rank))
+  }
+
+  function download() {
+    if (!card) return
+    const href = URL.createObjectURL(card)
+    Object.assign(document.createElement('a'), { href, download: card.name }).click()
+    setTimeout(() => URL.revokeObjectURL(href), 1000)
+  }
+
+  // 共有画面を開く。使えないブラウザでは画像を保存する
+  async function send() {
+    const withImage = card && navigator.canShare?.({ files: [card] })
+    try {
+      if (withImage) await navigator.share({ files: [card], text: message })
+      else if (navigator.share) await navigator.share({ text: message })
+      else download()
+    } catch (error) {
+      if (error.name === 'AbortError') return // 共有をやめただけ
+      console.error('share failed:', error)
+      download()
+    }
+  }
+
+  return { prepare, send }
+})()

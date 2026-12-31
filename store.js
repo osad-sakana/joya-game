@@ -1,4 +1,4 @@
-// 端末内に残すのは自己ベストだけ。
+// 端末内に残すのは自己ベストと消音の設定だけ。
 const Store = (() => {
   const KEY = 'joya:best'
 
@@ -21,6 +21,23 @@ const Store = (() => {
     }
   }
 
+  function muted() {
+    try {
+      return localStorage.getItem('joya:muted') === '1'
+    } catch (error) {
+      console.warn('消音の設定を読み込めない:', error)
+      return false
+    }
+  }
+
+  function setMuted(value) {
+    try {
+      localStorage.setItem('joya:muted', value ? '1' : '0')
+    } catch (error) {
+      console.warn('消音の設定を保存できない:', error)
+    }
+  }
+
   // 以前の版が保存した煩悩を消す
   try {
     localStorage.removeItem('joya:words')
@@ -28,5 +45,5 @@ const Store = (() => {
     console.warn('古いデータを消せない:', error)
   }
 
-  return { best, record }
+  return { best, record, muted, setMuted }
 })()

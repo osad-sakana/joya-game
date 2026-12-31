@@ -128,24 +128,28 @@ const Spirits = (() => {
     g.drawImage(s.image, -s.halfW, -s.halfH, s.halfW * 2, s.halfH * 2)
   }
 
-  // 普段は鐘を見ながらまばたきし、息や連打が始まると怯える
-  function eyeMood(b, t, bellX, scared) {
-    if (scared) return 'scared'
+  // 普段は鐘を見ながらまばたきする。mood があればその表情
+  function eyeMood(b, t, bellX, mood) {
+    if (mood) return mood
     if ((t + b.phase) % 3.7 < 0.12) return 'blink'
     if (b.boss) return 'angry'
     return b.x < bellX ? 'right' : 'left'
   }
 
-  function drifting(g, W, H, b, t, scared) {
+  // strain: 息に耐えて踏ん張る強さ 0〜1。hop: 跳ねる高さ 0〜1。sweat: 冷や汗
+  function drifting(g, W, H, b, t, { mood, strain = 0, hop = 0, sweat = false } = {}) {
     const { unit, x: bellX } = layout(W, H)
     g.save()
-    g.translate(b.x, b.y)
-    g.rotate(Math.sin(b.phase * 1.4) * 0.07)
+    const away = b.x < bellX ? -1 : 1
+    const power = strain * (b.boss ? 0.4 : 1)
+    g.translate(b.x, b.y - hop * unit * (b.boss ? 0.035 : 0.03))
+    g.rotate(Math.sin(b.phase * 1.4) * 0.07 + power * (away * 0.28 + Math.sin(t * 34 + b.phase * 9) * 0.07))
     const breathe = 1 + Math.sin(t * 3 + b.phase * 5) * 0.035
-    g.scale(1 / breathe, breathe)
+    g.scale((1 + power * 0.2) / breathe, breathe * (1 - power * 0.14))
     const s = sprite(b, unit, false)
     stamp(g, s, b.boss || Theme.pop ? 1 : 0.92)
-    if (Theme.pop) Pop.eyes(g, s.eyeY, s.size, eyeMood(b, t, bellX, scared))
+    if (Theme.pop) Pop.eyes(g, s.eyeY, s.size, eyeMood(b, t, bellX, mood))
+    if (Theme.pop && sweat) Pop.sweat(g, s.size * 1.5, s.eyeY + ((t * 1.2) % 1) * s.size * 0.5, s.size * 0.17)
     g.restore()
   }
 

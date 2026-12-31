@@ -4,27 +4,45 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>煩悩ふきとばし 除夜の鐘</title>
+<meta name="description" content="一息で、いくつ鐘を打てるか。マイクに息を吹いて遊ぶ除夜の鐘。">
+<meta name="theme-color" content="#24106e">
+<meta property="og:type" content="website">
+<meta property="og:title" content="煩悩ふきとばし 除夜の鐘">
+<meta property="og:description" content="一息で、いくつ鐘を打てるか。">
+<meta property="og:url" content="https://osad-sakana.github.io/joya-game/">
+<meta property="og:image" content="https://osad-sakana.github.io/joya-game/ogp.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <script src="theme.js"></script><!-- 最初の描画より前に見た目を決める -->
 <style>
   * { margin: 0; box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   [hidden] { display: none !important; }
   body { overflow: hidden; background: #03061a; color: #fff; font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; touch-action: none; }
   canvas { display: block; width: 100vw; height: 100dvh; }
-  #hud { position: fixed; top: 10px; width: 100%; text-align: center; pointer-events: none; letter-spacing: 0; font-size: 22px; font-weight: bold; text-shadow: 0 0 8px #03061a, 0 2px 4px #03061a; }
+  #hud { position: fixed; top: 6px; width: 100%; text-align: center; pointer-events: none; letter-spacing: 0; font-size: 22px; font-weight: bold; text-shadow: 0 0 8px #03061a, 0 2px 4px #03061a; }
   @media (min-aspect-ratio: 62/100) and (max-aspect-ratio: 145/100) { #hud { text-align: left; padding-left: 20px; } } /* 親玉の顔に重ならないよう左上へ */
-  #count { display: inline-block; font-size: 54px; line-height: 1; font-weight: bold; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+  #count { display: inline-block; font-size: 46px; line-height: 1; font-weight: bold; letter-spacing: 0; font-variant-numeric: tabular-nums; }
   #count, h1 { background: linear-gradient(#fffbe6 10%, #ffd873 50%, #d98f2b 90%); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 2px 5px rgba(3, 6, 26, .9)); }
   button { font: bold 17px "Hiragino Mincho ProN", "Yu Mincho", serif; letter-spacing: .06em; padding: 13px 30px; border-radius: 6px; border: 1px solid #f0c86a; outline: 1px solid rgba(240, 200, 106, .35); outline-offset: 3px; background: linear-gradient(#9d2b34, #5f1220); color: #fff6dc; box-shadow: 0 6px 18px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .25); cursor: pointer; touch-action: none; transition: transform .12s, filter .12s; }
   button:hover { filter: brightness(1.18); }
   button:active { transform: translateY(2px) scale(.98); }
   button:focus-visible { outline: 3px solid #fff3c0; }
   button:disabled { opacity: .5; cursor: default; }
-  button.sub, #quit { background: rgba(16, 18, 52, .75); border-color: #8f93c4; outline: none; font-size: 14px; padding: 9px 20px; }
+  button.sub, #quit, #mute { background: rgba(16, 18, 52, .75); border-color: #8f93c4; outline: none; font-size: 14px; padding: 9px 20px; }
   #quit { position: fixed; top: 10px; right: 10px; width: 44px; height: 44px; padding: 0; font-size: 22px; border-radius: 50%; opacity: .75; }
+  #mute { position: fixed; z-index: 1; top: 10px; right: 62px; width: 44px; height: 44px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
+  #mute svg { width: 24px; fill: currentColor; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  #mute[aria-pressed="true"] .on, #mute[aria-pressed="false"] .off { display: none; }
   .panel { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 16px calc(18px + env(safe-area-inset-bottom)); text-align: center; overflow-y: auto; touch-action: pan-y; background: linear-gradient(transparent 55%, rgba(4, 6, 26, .85) 85%); animation: appear .6s ease-out; }
   .panel > :first-child { margin-top: auto; }
   .panel button { margin-top: 4px; }
-  .panel .row { display: flex; align-items: center; justify-content: center; gap: 14px; }
+  .panel .row { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; }
+  .panel .row button { padding: 13px 18px; white-space: nowrap; }
+  .panel .row .sub { padding: 9px 13px; }
   body:has(#no-mic:not([hidden])) #title { padding-bottom: 84px; }
   .panel p { font-size: clamp(14px, 4vw, 17px); line-height: 1.4; }
   h1 { font-size: clamp(30px, 8vw, 46px); line-height: 1.2; letter-spacing: .08em; }
@@ -44,9 +62,10 @@
   .pop #hud, .pop #guide, .pop .panel p { -webkit-text-stroke: .3em #2a1458; paint-order: stroke fill; }
   .pop .panel { background: linear-gradient(transparent 60%, rgba(110, 60, 200, .55) 90%); }
   .pop button { border: 4px solid #2a1458; outline: none; border-radius: 999px; background: #ff5fa8; color: #fff; text-shadow: 0 2px 0 #2a1458; box-shadow: 0 6px 0 #2a1458, inset 0 4px 0 rgba(255, 255, 255, .4); }
+  .pop #share { background: #2fc0ea; }
   .pop button:active { transform: translateY(5px); box-shadow: 0 1px 0 #2a1458; }
   .pop button:focus-visible { outline: 4px solid #ffe14d; }
-  .pop button.sub, .pop #quit { background: #8d5cf0; border-color: #2a1458; opacity: 1; }
+  .pop button.sub, .pop #quit, .pop #mute { background: #8d5cf0; border-color: #2a1458; opacity: 1; }
   @keyframes appear { from { opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .panel { animation: none; } button { transition: none; } }
 </style>
@@ -55,6 +74,7 @@
 <canvas id="stage"></canvas>
 <div id="hud" hidden><span id="count">0</span> 打</div>
 <button id="quit" aria-label="やめてタイトルへ" hidden>×</button>
+<button id="mute" aria-label="消音" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="on" fill="none" d="M16.5 9q2 3 0 6M19 6.500q4 5.500 0 11"/><path class="off" fill="none" d="M17 9.500l5 5M22 9.500l-5 5"/></svg></button>
 <div class="panel" id="title">
   <h1>煩悩ふきとばし<br>除夜の鐘</h1>
   <p>一息で、いくつ鐘を打てるか。</p>
@@ -68,6 +88,7 @@
   <p id="result"></p>
   <div class="row">
     <button id="again">もう一度</button>
+    <button id="share">シェア</button>
     <button id="back" class="sub">タイトルへ</button>
   </div>
 </div>
@@ -82,6 +103,7 @@
 <script src="spirits.js"></script>
 <script src="effects.js"></script>
 <script src="stage.js"></script>
+<script src="share.js"></script>
 <script src="main.js"></script>
 </body>
 </html>

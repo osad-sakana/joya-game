@@ -1,0 +1,10 @@
+{
+  "name": "煩悩ふきとばし 除夜の鐘",
+  "short_name": "除夜の鐘",
+  "lang": "ja",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#24106e",
+  "theme_color": "#24106e",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }]
+}

@@ -47,6 +47,12 @@ const Pop = (() => {
       disc(c, x, 0, s * 0.32, '#fff', s * 0.08)
       disc(c, x, 0, s * 0.07, Theme.ink)
     },
+    strain: (c, x, s, side) => line(c, [[x + side * s * 0.17, -s * 0.15], [x - side * s * 0.14, 0], [x + side * s * 0.17, s * 0.15]], s * 0.12),
+    smug: (c, x, s) => {
+      disc(c, x, 0, s * 0.26, '#fff', s * 0.08)
+      disc(c, x + s * 0.06, s * 0.09, s * 0.11, Theme.ink)
+      line(c, [[x - s * 0.27, -s * 0.05], [x + s * 0.27, -s * 0.05]], s * 0.15)
+    },
     angry: (c, x, s, side) => {
       openEye(c, x, s, 1, 0.14)
       line(c, [[x - side * s * 0.3, -s * 0.12], [x + side * s * 0.32, -s * 0.38]], s * 0.13)
@@ -93,6 +99,8 @@ const Pop = (() => {
         const fall = (t * 1.1 + offset) % 1
         sweat(g, r * (dx + Math.sign(dx) * fall * 0.12), r * (dy + fall * 0.35), r * 0.075 * Math.min(1, fall * 4) * (1 - fall * 0.3))
       })
+    } else if (mood === 'sad') {
+      curve(g, 0, y + r * 0.1, r * 0.09, Math.PI + 0.35, TAU - 0.35, r * 0.04)
     } else {
       g.beginPath()
       g.arc(0, y - r * 0.03, r * (mood === 'happy' ? 0.13 : 0.085), 0, Math.PI)
@@ -207,6 +215,7 @@ const Pop = (() => {
       else disc(g, x + side * s * 0.23, y - s * 1.84, s * 0.07, Theme.ink, 0, s * 0.1)
     })
     if (mood === 'puff') disc(g, x, y - s * 1.48, s * 0.07, Theme.ink)
+    else if (mood === 'sad') curve(g, x, y - s * 1.36, s * 0.16, Math.PI + 0.5, TAU - 0.5, s * 0.07)
     else curve(g, x, y - s * 1.62, s * 0.18, 0.4, Math.PI - 0.4, s * 0.07)
     disc(g, x, y - s * 1.7, s * 0.09, '#ff8a3d', s * 0.04)
     g.beginPath()
@@ -228,5 +237,5 @@ const Pop = (() => {
     snowman(g, W * 0.79, base - s * 0.3, s, Math.max(0.1 - idle, hop * 0.85), mood, '#2fc0ea')
   }
 
-  return { eyes, bellFace, sky, rays, snowmen }
+  return { eyes, sweat, bellFace, sky, rays, snowmen }
 })()

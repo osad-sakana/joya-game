@@ -9,7 +9,10 @@ const Sound = (() => {
     [2.74, 0.35, 1.8], [3.76, 0.22, 1.1], [5.4, 0.16, 0.5], [6.9, 0.1, 0.3],
   ]
   let ctx, dry, wet, noise, hiss, analyser, samples, track
+  const VOLUME = 0.45
   let voices = []
+  let volume = null
+  let muted = false
 
   function createNoise(seconds, shape) {
     const buffer = ctx.createBuffer(2, ctx.sampleRate * seconds, ctx.sampleRate)
@@ -24,8 +27,8 @@ const Sound = (() => {
     if (dry) return
     const master = ctx.createDynamicsCompressor()
     master.threshold.value = -18
-    const volume = ctx.createGain()
-    volume.gain.value = 0.45
+    volume = ctx.createGain()
+    volume.gain.value = muted ? 0 : VOLUME
     const limiter = ctx.createWaveShaper() // 音が重なっても割れないよう、上限の手前でなだらかに抑える
     limiter.curve = Float32Array.from({ length: 2049 }, (_, i) => Math.tanh((i / 1024 - 1) * 2) * 0.95)
     master.connect(volume).connect(limiter).connect(ctx.destination)
@@ -63,18 +66,19 @@ const Sound = (() => {
     src.start()
   }
 
-  // heat: 0〜1。連打が進むほど音程が上がり、余韻が短くなる
-  function bell(big = false, heat = 0) {
+  // heat: 0〜1。連打が進むほど音程が上がり、余韻が短くなる。light: ポップ版の高くて短い鐘
+  function bell(big = false, heat = 0, light = false) {
     const t = ctx.currentTime
-    const base = big ? 62 : (92 + Math.random() * 2) * (1 + heat * 0.8)
-    const length = big ? 1.5 : 1 - heat * 0.6
+    const base = big ? Theme.pick(62, 88) : light ? 200 + Math.random() * 14 : (92 + Math.random() * 2) * (1 + heat * 0.8)
+    const length = big ? 1.5 : light ? 0.32 : 1 - heat * 0.6
     const gain = ctx.createGain()
     gain.gain.value = big ? 0.75 : 0.5 - heat * 0.2
     gain.connect(dry)
     dry.gain.cancelScheduledValues(t)
     dry.gain.setValueAtTime(1, t)
     openReverb()
-    thud(big, heat)
+    if (light) tick(0, 0.4)
+    else thud(big, heat)
     const oscs = PARTIALS.map(([ratio, amp, decay]) => {
       const osc = ctx.createOscillator()
       const env = ctx.createGain()
@@ -95,19 +99,38 @@ const Sound = (() => {
     }
   }
 
-  // ポップ版: 10打ごとに半音ずつ上の音階を駆け上がり、最後まで上がり続ける。step は何打目か
-  function chime(step) {
+  // ポップ版の連打: 小さな鈴のような軽い音。高さ・強さ・間を少しずつ変え、だんだん高くなる。step は何打目か
+  function tap(step) {
     const SCALE = [0, 2, 4, 7, 9]
-    const degree = step % 10
-    const semitones = 12 * Math.floor(degree / 5) + SCALE[degree % 5] + Math.floor(step / 10)
-    note(392 * 2 ** (semitones / 12), 0, 0.13, 0.35)
-    kick(150, 0.13, 0.35)
+    const degree = Math.floor(step / 12) + Math.floor(Math.random() * 3)
+    const freq = 523.25 * 2 ** ((12 * Math.floor(degree / 5) + SCALE[degree % 5]) / 12)
+    const delay = Math.random() * 0.018
+    const volume = 0.05 + Math.random() * 0.07
+    if (Math.random() > 0.12) {
+      note(freq, delay, volume, 0.16 + Math.random() * 0.14)
+      note(freq * 2.76, delay, volume * 0.3, 0.06)
+    }
+    if (Math.random() < 0.55) tick(delay, 0.15 + Math.random() * 0.25)
+    if (step % 4 === 0) kick(130 + Math.random() * 40, 0.1, 0.22)
+  }
+
+  // 木を軽く叩く「コッ」
+  function tick(delay, volume) {
+    const src = ctx.createBufferSource()
+    const filter = ctx.createBiquadFilter()
+    const gain = ctx.createGain()
+    src.buffer = noise
+    filter.type = 'bandpass'
+    filter.frequency.value = 1500 + Math.random() * 1500
+    gain.gain.value = volume
+    src.connect(filter).connect(gain).connect(dry)
+    src.start(ctx.currentTime + delay, 0, 0.06)
   }
 
   // 節目: 和音とシンバル。level が上がるほど高い
   function milestone(level) {
     ;[0, 4, 7, 12].forEach((n) => note(392 * 2 ** ((n + level * 2) / 12), 0, 0.12, 0.6))
-    crash(0.3, 0.5)
+    crash(0.14, 0.4)
   }
 
   // 一息を放った瞬間の爆発。power: 0〜1
@@ -170,6 +193,11 @@ const Sound = (() => {
     osc.stop(t + decay)
   }
 
+  // 途中で終わった時: 煩悩たちの「へへーん」
+  function tease(delay) {
+    ;[784, 659.25, 784, 659.25, 523.25].forEach((freq, i) => note(freq, delay + i * 0.13, 0.09, i === 4 ? 0.45 : 0.14))
+  }
+
   // 次の息を聞く前に、余韻と残響を消す
   function hush() {
     voices.forEach((v) => fade(v, 1))
@@ -208,6 +236,11 @@ const Sound = (() => {
     })
   }
 
+  function setMuted(value) {
+    muted = value
+    if (volume) volume.gain.setTargetAtTime(muted ? 0 : VOLUME, ctx.currentTime, 0.02)
+  }
+
   const settings = () => (track ? track.getSettings() : {})
 
   function level() {
@@ -216,5 +249,5 @@ const Sound = (() => {
     return Math.sqrt(samples.reduce((s, v) => s + v * v, 0) / samples.length)
   }
 
-  return { init, bell, chime, milestone, blast, drop, fanfare, hush, silence, sunrise, startMic, settings, level }
+  return { init, bell, tap, tease, setMuted, milestone, blast, drop, fanfare, hush, silence, sunrise, startMic, settings, level }
 })()

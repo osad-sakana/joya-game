@@ -3,7 +3,9 @@ const Stage = (() => {
   const canvas = document.getElementById('stage')
   const g = canvas.getContext('2d')
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)') // 揺れ・寄り・閃光を抑える設定
-  const FX = { swing: 0, phase: 0, strike: 1, shake: 0, wind: 0, flash: 0, dawn: 0, zoom: 1, dark: 0, heat: 0, punch: 0, slow: 0, rays: 0, fever: 0, tier: 0, panic: 0, guide: 0, spin: 0, breath: 0 }
+  const FX = { swing: 0, phase: 0, strike: 1, shake: 0, wind: 0, flash: 0, dawn: 0, zoom: 1, dark: 0, heat: 0, punch: 0, slow: 0, rays: 0, fever: 0, tier: 0, panic: 0, over: 0, guide: 0, spin: 0, breath: 0 }
+
+  const JEER_AFTER = 1.1 // 秒。途中で終わった時、煩悩たちがほっとしてから煽り出すまで
 
   let W = 0
   let H = 0
@@ -183,6 +185,7 @@ const Stage = (() => {
       fever: towards(fx.fever, state.phase === 'striking' && !pause ? clamp((state.struck - 28) / 40, 0, 1) : 0, 5, dt),
       tier: fx.tier,
       panic: pause ? Math.min(1, fx.panic + dt / Logic.FINAL_PAUSE) : 0, // 最後の一打を待つ鐘の焦り
+      over: state.phase === 'cooldown' ? fx.over + dt : 0, // 途中で終わってからの秒数
       guide: towards(fx.guide, breath !== null && ['ready', 'charging'].includes(state.phase) ? 1 : 0, 8, dt),
       breath: towards(fx.breath, breath || 0, 10, dt),
       spin: fx.spin + dt * (0.25 + fx.breath * 22),
@@ -231,11 +234,25 @@ const Stage = (() => {
     g.translate(-x, -y)
   }
 
+  // 煩悩の様子。吹かれている間は踏ん張り、途中で終わるとほっとしてから煽る
+  function pose(state, b, t, charge, mood) {
+    if (state.phase === 'cooldown') {
+      if (fx.over < JEER_AFTER) return { mood: 'blink', sweat: b.boss || b.scale > 1 }
+      return { mood: b.boss ? 'smug' : 'happy', hop: calm.matches ? 0 : Math.abs(Math.sin(t * 8 + b.phase)) }
+    }
+    if (charge > 0) {
+      const strained = charge > (b.boss ? 0.7 : 0.45)
+      return { mood: strained ? 'strain' : !b.boss && charge > 0.15 ? 'scared' : undefined, strain: calm.matches ? 0 : charge }
+    }
+    return { mood: mood === (b.boss ? 'brace' : 'hit') ? 'scared' : undefined }
+  }
+
   // 鐘の表情
   function bellMood(state) {
     if (state.phase === 'done') return 'happy'
     if (Logic.isFinalPause(state)) return 'brace'
     if (state.phase === 'striking') return 'hit'
+    if (state.phase === 'cooldown') return 'sad'
     return state.phase === 'charging' ? 'puff' : 'idle'
   }
 
@@ -252,12 +269,12 @@ const Stage = (() => {
       Pop.sky(g, W, H, t, fx.dawn)
       if (fx.rays > 0.02 && !calm.matches) Pop.rays(g, W, H, t, fx.rays, fx.fever)
     }
-    bonnos.filter((b) => !b.boss).forEach((b) => Spirits.drifting(g, W, H, b, t, charge > 0.25 || mood === 'hit'))
+    bonnos.filter((b) => !b.boss).forEach((b) => Spirits.drifting(g, W, H, b, t, pose(state, b, t, charge, mood)))
     if (fx.dark > 0.01) {
       g.fillStyle = `rgba(${Theme.pick('3,3,18', '38,8,92')},${fx.dark})`
       g.fillRect(-60, -60, W + 120, H + 120)
     }
-    bonnos.filter((b) => b.boss).forEach((b) => Spirits.drifting(g, W, H, b, t, charge > 0.85 || mood === 'brace')) // 親玉は暗転の中でも見せる
+    bonnos.filter((b) => b.boss).forEach((b) => Spirits.drifting(g, W, H, b, t, pose(state, b, t, charge, mood))) // 親玉は暗転の中でも見せる
     Tower.tower(g, W, H)
     const tremble = calm.matches ? 0 : Math.sin(t * 62) * fx.panic * 0.022
     Tower.bell(g, W, H, t, tremble - Math.sin(fx.phase) * fx.swing * 0.1, fx.heat < 0.01 ? 0 : fx.heat, mood, 1 - fx.strike)
@@ -290,5 +307,5 @@ const Stage = (() => {
     }
   }
 
-  return { resize, reset, strike, update, draw }
+  return { JEER_AFTER, resize, reset, strike, update, draw }
 })()

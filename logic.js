@@ -11,11 +11,18 @@
 
   const createState = () => ({ phase: 'ready', power: 0, goal: TOTAL, queue: 0, struck: 0, cleared: 0, timer: 0, best: 0 })
 
-  // 強く吹き続けて約5秒で108。しっかり吹けば一息で全部飛ばせる
-  const chargeRate = (strength) => 8 + 16 * strength
+  // filled: 貯まった割合。終盤ほど貯まりにくくし、強く吹き続けて約7秒で108に届く
+  const chargeRate = (strength, filled) => (8 + 16 * strength) * (1 - 0.75 * filled * filled)
 
   // ゴーン、ガン、ガガガガ、と一気に加速する
-  const strikeInterval = (struck) => Math.max(0.026, 0.36 * Math.pow(0.78, struck))
+  const strikeInterval = (struck) => Math.max(0.042, 0.36 * Math.pow(0.84, struck))
+
+  // 次の一打までの秒数。機械のように揃わないよう、間隔を±45%ばらつかせる
+  function strikeDelay(struck) {
+    const noise = Math.sin(struck * 12.9898) * 43758.5453
+    const wobble = 0.55 + 0.9 * (noise - Math.floor(noise))
+    return strikeInterval(struck) * wobble + (milestoneOf(struck) ? MILESTONE_PAUSE : 0)
+  }
 
   // 節目なら1〜4、それ以外は0
   const milestoneOf = (struck) => MILESTONES.indexOf(struck) + 1
@@ -26,7 +33,7 @@
 
   function charge(state, dt, strength) {
     const goal = TOTAL - state.cleared
-    return { ...state, phase: 'charging', timer: 0, goal, power: Math.min(goal, state.power + chargeRate(strength) * dt) }
+    return { ...state, phase: 'charging', timer: 0, goal, power: Math.min(goal, state.power + chargeRate(strength, state.power / goal) * dt) }
   }
 
   function release(state) {
@@ -44,7 +51,7 @@
     if (cleared >= TOTAL) return { ...next, phase: 'done', timer: 0 }
     if (queue === 0) return { ...next, phase: 'cooldown', timer: COOLDOWN }
     if (cleared === TOTAL - 1) return { ...next, timer: FINAL_PAUSE }
-    return { ...next, timer: strikeInterval(struck) + late + (milestoneOf(struck) ? MILESTONE_PAUSE : 0) }
+    return { ...next, timer: strikeDelay(struck) + late }
   }
 
   // dt秒進める。strikes はこのフレームで鐘を撞く回数(0か1)
@@ -106,7 +113,7 @@
   const rankOf = (count) => RANKS.find(([min]) => count >= min)[1]
 
   const api = {
-    TOTAL, FINAL_PAUSE, createState, step, createEar, rearm, listen, startLevel, strengthOf, rankOf, isFull, isFinalPause, strikeInterval, milestoneOf,
+    TOTAL, FINAL_PAUSE, createState, step, createEar, rearm, listen, startLevel, strengthOf, rankOf, isFull, isFinalPause, strikeInterval, strikeDelay, milestoneOf,
   }
   if (typeof module !== 'undefined') module.exports = api
   else root.Logic = api

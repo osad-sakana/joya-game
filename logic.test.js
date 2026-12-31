@@ -53,7 +53,7 @@ test('ゲージの基準は貯める時と連打時で同じ', () => {
 })
 
 test('一息で108なら一息成仏。最後の1発の前に溜める', () => {
-  let s = run(L.createState(), 5, true, 1).s
+  let s = run(L.createState(), 8, true, 1).s
   let paused = 0
   for (let i = 0; i < 1500; i++) {
     s = L.step(s, 0.02, { blowing: false, strength: 0 }).state
@@ -78,8 +78,8 @@ test('用意した煩悩は重複なしで、親玉を除く107個', () => {
 test('節目の一打の後だけ、一瞬ためる', () => {
   assert.deepStrictEqual([9, 10, 30, 50, 80, 81].map(L.milestoneOf), [0, 1, 2, 3, 4, 0])
   const hit = (struck) => L.step({ ...L.createState(), phase: 'striking', queue: 50, struck, cleared: struck, timer: 0 }, 0, { blowing: false, strength: 0 }).state
-  assert.ok(hit(29).timer > L.strikeInterval(30) + 0.1)
-  assert.ok(Math.abs(hit(30).timer - L.strikeInterval(31)) < 1e-9)
+  assert.ok(hit(29).timer > 0.14)
+  assert.ok(hit(30).timer < 0.1)
 })
 
 // levels: [音量, 秒] の並び。本物の息に近づけるため、音量を±30%揺らす
@@ -137,4 +137,16 @@ test('iPhoneで測った音量: 途中で弱まる息も、最後まで一息と
   assert.ok(!log.slice(from, Math.round(4.2 / 0.016)).includes(false))
   assert.strictEqual(log.at(-1), false)
   assert.ok(!hear(quiet, [[0.002, 5]]).log.includes(true))
+})
+
+test('終盤ほど貯まりにくい', () => {
+  const gain = (power) => run({ ...L.createState(), phase: 'charging', power }, 0.5, true, 1).s.power - power
+  assert.ok(gain(90) < gain(0) * 0.6)
+  assert.ok(gain(100) > 0)
+})
+
+test('連打の間隔はばらつくが、極端にはならない', () => {
+  const delays = Array.from({ length: 40 }, (_, i) => L.strikeDelay(31 + i)).filter((_, i) => ![19].includes(i))
+  assert.ok(new Set(delays.map((d) => d.toFixed(3))).size > 15)
+  assert.ok(Math.min(...delays) > 0.02 && Math.max(...delays) < 0.065)
 })
