@@ -203,7 +203,7 @@ const Effects = (() => {
   // 漫画のような打撃の星と、はっきりした輪
   function popRipple(g, s, unit, k, radius) {
     g.save()
-    g.globalAlpha = Math.min(1, k * 1.5) * s.alpha
+    g.globalAlpha = Math.min(1, k * 1.5) * s.alpha * (s.big ? 0.45 : 1) // 大きい輪は淡くし、縞の明滅を抑える
     g.strokeStyle = s.big ? '#fff27a' : '#ffffff'
     g.lineWidth = unit * (s.big ? 0.06 : 0.018) * k
     g.beginPath()
@@ -211,8 +211,8 @@ const Effects = (() => {
     g.stroke()
     const hit = s.age / (s.big ? 0.4 : 0.14)
     if (hit < 1 && !s.soft) {
-      const size = unit * (s.big ? 0.5 : 0.13) * (0.6 + 0.4 * hit)
-      g.globalAlpha = 1
+      const size = unit * (s.big ? 0.38 : 0.13) * (0.6 + 0.4 * hit)
+      g.globalAlpha = s.big ? Math.min(1, (1 - hit) * 2) : 1 // 急に消えないよう薄れさせる
       ;[[1.12, Theme.ink], [1, '#ffd92e'], [0.6, '#ffffff']].forEach(([scale, color]) => {
         starPath(g, s.x, s.y, size * scale, size * scale * 0.55, 11, s.x + s.age)
         g.fillStyle = color

@@ -57,6 +57,7 @@
   @media (pointer: coarse) { #guide small { display: block; } #guide small[hidden] { display: none; } }
   #no-mic { position: fixed; bottom: calc(20px + env(safe-area-inset-bottom)); left: 50%; translate: -50% 0; white-space: nowrap; }
   #mic-info { position: fixed; top: calc(var(--top) + 70px); left: 8px; font: 12px/1.5 monospace; white-space: pre; text-shadow: 0 0 4px #000, 0 0 4px #000; pointer-events: none; }
+  .panel .note { font-size: 12px; line-height: 1.5; }
   #status:empty { display: none; }
   #status { font-weight: bold; color: #ffe08a; }
   .pop body { background: linear-gradient(#24106e, #5527b8 35%, #a845d6 70%, #e2e6ff 72%) fixed #361f83; } /* 単色は Safari がカメラの左右に塗る色。空の一番上に合わせる */
@@ -91,6 +92,7 @@
   <p>一息で、いくつ鐘を打てるか。</p>
   <button id="start">スタート</button>
   <p id="status" role="status"></p>
+  <p class="note">音は録音も送信もしません。<br>苦しくなる前に休んでください。画面が光って揺れます。</p>
 </div>
 <div id="guide" hidden><span id="guide-text"></span><small id="guide-phone">スマホは下の端に吹く</small></div>
 <div class="panel" id="end" hidden>

@@ -5,6 +5,10 @@ const Stage = (() => {
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)') // 揺れ・寄り・閃光を抑える設定
   const FX = { swing: 0, phase: 0, strike: 1, shake: 0, wind: 0, flash: 0, dawn: 0, zoom: 1, dark: 0, heat: 0, punch: 0, slow: 0, rays: 0, fever: 0, tier: 0, panic: 0, over: 0, guide: 0, spin: 0, breath: 0 }
 
+  // 光過敏への配慮: 画面の広い範囲が毎秒3回を超えて明滅しないようにする。
+  // 揺れはゆっくりした波にし、白い光は最後の一打だけにする
+  const SWAY = 14 // 揺れの速さ(ラジアン/秒)。約2.2回/秒
+  const RING_GAP = 0.4 // 秒。輪どうしの間隔の下限
   const JEER_AFTER = 1.1 // 秒。途中で終わった時、煩悩たちがほっとしてから煽り出すまで
 
   let W = 0
@@ -75,9 +79,9 @@ const Stage = (() => {
     const last = state.phase === 'cooldown'
     if (!Theme.pop || state.phase === 'done' || (!milestone && !last)) return
     const level = milestone || Math.min(4, 1 + Math.floor(state.struck / 25))
-    fx = { ...fx, shake: 20 + level * 4, flash: 0.22, punch: 0.05 + level * 0.012, slow: 0.45 }
+    fx = { ...fx, shake: 12 + level * 2, punch: 0.04 + level * 0.008, slow: 0.45 }
     rings = [...rings, { x: hx, y: hy, age: 0, life: 0.9, big: true, alpha: 0.85 }]
-    particles = [...particles, ...Array.from({ length: level }, () => Effects.firework(W, H)).flat()]
+    particles = [...particles, ...Array.from({ length: Math.ceil(level / 2) }, () => Effects.firework(W, H)).flat()]
   }
 
   // 一息を放った瞬間の爆発。貯めた量に比例して、煩悩を丸ごと吹き飛ばす
@@ -85,12 +89,12 @@ const Stage = (() => {
     if (!Theme.pop || state.struck !== 1 || state.phase !== 'striking') return
     const { unit, r } = Scene.layout(W, H)
     const power = Math.min(1, state.queue / 100)
-    fx = { ...fx, shake: 14 + power * 34, flash: 0.15 + power * 0.45, punch: 0.04 + power * 0.1, slow: power * 0.5 }
-    rings = [...rings, ...[0, -0.09, -0.18].map((age) => ({ x: hx, y: hy, age, life: 0.6 + power * 0.6, big: true, soft: age < 0, alpha: 0.9 }))]
-    particles = [...particles, ...Effects.burst(hx, hy, Math.round(20 + power * 110), { speed: unit * (1 + power * 1.4), size: r * 0.11, life: 0.9, gravity: unit * 0.5 })]
+    fx = { ...fx, shake: 12 + power * 18, flash: 0, punch: 0.04 + power * 0.1, slow: power * 0.5 }
+    rings = [{ x: hx, y: hy, age: 0, life: 0.6 + power * 0.6, big: true, alpha: 0.9 }]
+    particles = [...particles, ...Effects.burst(hx, hy, Math.round(20 + power * 15), { speed: unit * (1 + power * 1.4), size: r * 0.11, life: 0.9, gravity: unit * 0.5 })]
     bonnos = bonnos.map((b) => {
       const d = Math.max(40, Math.hypot(b.x - hx, b.y - hy))
-      const push = unit * (b.boss ? 0.6 : 2.4) * power
+      const push = unit * (b.boss ? 0.5 : 0.8) * power
       return { ...b, vx: b.vx + ((b.x - hx) / d) * push, vy: b.vy + ((b.y - hy) / d) * push }
     })
   }
@@ -116,34 +120,35 @@ const Stage = (() => {
     fx = {
       ...fx, strike: 0, swing: 1,
       phase: state.struck <= 8 || final ? 0 : fx.phase,
-      shake: final ? 42 : 7 + heat * 13,
-      flash: final ? 1 : 0.05 + heat * 0.06,
-      punch: final ? 0.1 : 0.012 + heat * 0.012,
+      shake: final ? 30 : Math.max(fx.shake, 6 + heat * 4),
+      flash: final ? 0.5 : fx.flash,
+      punch: final ? 0.1 : Math.max(fx.punch, 0.014),
       slow: final ? 1 : 0,
     }
-    rings = [...rings, { x: hx, y: hy, age: 0, life: final ? 1.3 : 0.75, big: final, alpha: final ? 0.9 : 0.6 - heat * 0.32 }]
+    const accent = state.struck <= 6 || state.struck % 12 === 0 // 早い連打では、広く光る演出を間引く
+    if (final || rings.every((s) => s.age > RING_GAP)) rings = [...rings, { x: hx, y: hy, age: 0, life: final ? 1.3 : 0.75, big: final, alpha: final ? 0.9 : 0.6 - heat * 0.32 }]
     if (final) rings = [...rings, { x: hx, y: hy, age: -0.18, life: 1.2, big: true, alpha: 0.6 }]
 
     const [bx, by] = Effects.beadPosition(W, H, state.cleared - 1, Logic.TOTAL)
     particles = [
       ...particles,
-      ...Effects.burst(hx, hy, final ? 110 : Math.round(20 - heat * 10), { speed: unit * (final ? 1.8 : 1), angle: Math.PI, spread: final ? Math.PI : 1, size: r * 0.085, gravity: unit * 0.8 }),
-      ...Effects.burst(bx, by, 5, { color: 'ember', speed: unit * 0.3, size: r * 0.07, life: 0.5 }),
-      ...Effects.roofSnow(W, H, final ? 90 : Math.round(12 - heat * 7)),
+      ...Effects.burst(hx, hy, final ? 40 : Math.round(20 - heat * 17), { speed: unit * (final ? 1.8 : 1), angle: Math.PI, spread: final ? Math.PI : 1, size: r * 0.085, gravity: unit * 0.8 }),
+      ...Effects.burst(bx, by, heat < 0.5 ? 5 : 1, { color: 'ember', speed: unit * 0.3, size: r * 0.07, life: 0.5 }),
+      ...Effects.roofSnow(W, H, final ? 40 : Math.round(12 - heat * 11)),
     ]
-    if (Theme.pop) particles = [...particles, ...Effects.collect(hx, hy, final ? 40 : 4, countHome(), { speed: unit * 1.3, size: r * 0.1 })]
+    if (Theme.pop) particles = [...particles, ...Effects.collect(hx, hy, final ? 40 : heat < 0.5 ? 4 : 1, countHome(), { speed: unit * 1.3, size: r * 0.1 })]
     celebrate(state, hx, hy)
     blast(state, hx, hy)
-    launch(hx, hy, unit, Logic.strikeInterval(state.struck))
+    launch(hx, hy, unit, Logic.strikeInterval(state.struck), accent)
   }
 
   // 鐘に近い煩悩から1つ飛ばし、残りは衝撃波で押す。親玉は最後
-  function launch(hx, hy, unit, interval) {
+  function launch(hx, hy, unit, interval, accent) {
     const distance = (b) => Math.hypot(b.x - hx, b.y - hy) + (b.boss ? 1e6 : 0)
     const target = bonnos.reduce((a, b) => (distance(b) < distance(a) ? b : a))
     const angle = Math.atan2(target.y - hy, target.x - hx)
     const speed = target.boss ? unit * 0.35 : unit * rand(0.8, 1.4)
-    const rush = Theme.pop && !target.boss && Math.random() < 0.28 ? rand(4, 7) : 0
+    const rush = Theme.pop && !target.boss && accent ? rand(4, 6) : 0
     flying = [...flying, {
       ...target, rush, age: 0, life: target.boss ? 2.2 : rush ? 0.7 : 1.05, angle: 0,
       vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - unit * 0.35, spin: target.boss ? 0.5 : rand(-5, 5),
@@ -198,11 +203,11 @@ const Stage = (() => {
     const chance = (perSecond) => Math.random() < perSecond * dt
     const power = state.power / Logic.TOTAL
     const inhaled = charging ? Array.from({ length: Math.round((25 + power * 90) * dt + Math.random()) }, () => Effects.inhale(W, H, power)) : []
-    const trails = flying.filter((s) => s.age > 0.12 && chance(s.boss ? 90 : 26))
+    const trails = flying.filter((s) => s.age > 0.12 && chance(s.boss ? 90 : 26 - barrage(state) * 18))
       .flatMap((s) => Effects.burst(s.x + rand(-1, 1) * unit * (s.boss ? 0.15 : 0.03), s.y, 1, { speed: unit * 0.12, size: unit * 0.011, life: 0.8 }))
     const petals = state.phase === 'done' && fx.dawn > 0.25 && chance(22) ? [Effects.petal(W)] : []
     const vanished = Theme.pop ? flying.filter((s) => s.age + dt >= s.life) : []
-    const poofs = vanished.flatMap((s) => Effects.burst(s.x, s.y, s.boss ? 40 : 5, { color: s.boss ? 'gold' : 'white', speed: unit * (s.boss ? 0.8 : 0.3), size: unit * 0.014, life: 0.6 }))
+    const poofs = vanished.flatMap((s) => Effects.burst(s.x, s.y, s.boss ? 40 : 2, { color: s.boss ? 'gold' : 'white', speed: unit * (s.boss ? 0.8 : 0.3), size: unit * 0.014, life: 0.6 }))
     const fireworks = Theme.pop && state.phase === 'done' && fx.dawn > 0.2 && chance(1.6) ? Effects.firework(W, H) : []
     return [...particles, ...inhaled, ...trails, ...petals, ...poofs, ...fireworks]
   }
@@ -222,7 +227,7 @@ const Stage = (() => {
       .filter((s) => s.age < s.life)
   }
 
-  function camera(state) {
+  function camera(state, t) {
     if (calm.matches) return
     const { unit, x: bellX, r } = Scene.layout(W, H)
     const wide = isWide(unit, bellX, r)
@@ -230,7 +235,7 @@ const Stage = (() => {
     const y = H * (wide ? 0.3 : 0.08) // 縦長では、上の数に親玉が重ならないよう上端を固定する
     const shake = fx.shake + (state.phase === 'charging' ? (state.power / Logic.TOTAL) * 5 : 0)
     const zoom = fx.zoom + fx.punch
-    g.translate(x + (Math.random() - 0.5) * shake, y + (Math.random() - 0.5) * shake)
+    g.translate(x + Math.sin(t * SWAY) * shake * 0.4, y + Math.sin(t * SWAY * 0.83 + 1) * shake * 0.4)
     g.scale(zoom, zoom)
     g.translate(-x, -y)
   }
@@ -264,7 +269,7 @@ const Stage = (() => {
     const charge = state.phase === 'charging' ? state.power / Logic.TOTAL : 0
     const full = Logic.isFull(state)
     g.save()
-    camera(state)
+    camera(state, t)
     Scene.background(g, W, H, t, fx.dawn)
     if (Theme.pop) {
       Pop.sky(g, W, H, t, fx.dawn)
