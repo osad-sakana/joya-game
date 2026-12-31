@@ -23,8 +23,8 @@ const Share = (() => {
     const g = canvas.getContext('2d')
     const cropped = stage.height * ratio
     g.drawImage(stage, (stage.width - cropped) / 2, 0, cropped, stage.height, 0, 0, canvas.width, canvas.height)
-    const { ground } = Scene.layout(window.innerWidth, window.innerHeight)
-    const top = (ground / window.innerHeight) * canvas.height
+    const { ground } = Scene.layout(stage.clientWidth, stage.clientHeight)
+    const top = (ground / stage.clientHeight) * canvas.height
     const room = canvas.height - top
     g.textAlign = 'center'
     g.textBaseline = 'middle'

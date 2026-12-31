@@ -24,10 +24,11 @@ const Stage = (() => {
 
   function resize() {
     const dpr = Math.min(2, window.devicePixelRatio || 1)
-    const sx = W ? window.innerWidth / W : 1
-    const sy = H ? window.innerHeight / H : 1
-    W = window.innerWidth
-    H = window.innerHeight
+    const { clientWidth, clientHeight } = canvas // iOS のホーム画面起動では innerHeight が実際の画面より短い
+    const sx = W ? clientWidth / W : 1
+    const sy = H ? clientHeight / H : 1
+    W = clientWidth
+    H = clientHeight
     bonnos = bonnos.map((b) => ({ ...b, x: b.x * sx, y: b.y * sy, homeX: b.homeX * sx, homeY: b.homeY * sy }))
     canvas.width = W * dpr
     canvas.height = H * dpr
