@@ -6,7 +6,33 @@ const Effects = (() => {
   const PETALS = ['#ffd7e0', '#ffb3c6', '#fff3f0', '#f7c948']
   const rand = (min, max) => min + Math.random() * (max - min)
 
+  const starPath = (c, x, y, outer, inner, points, turn) => {
+    c.beginPath()
+    for (let i = 0; i < points * 2; i++) {
+      const a = turn + (i / (points * 2)) * TAU
+      const radius = i % 2 ? inner : outer
+      c.lineTo(x + Math.cos(a) * radius, y + Math.sin(a) * radius)
+    }
+    c.closePath()
+  }
+
+  const STARS = { gold: '#ffe14d', ember: '#ff5f9e', white: '#ffffff', violet: '#7de8ff' }
+
+  function paintStar(c, name) {
+    starPath(c, 0, 0, 13, 6.5, 5, -Math.PI / 2)
+    c.lineJoin = 'round'
+    c.lineWidth = 4
+    c.strokeStyle = Theme.ink
+    c.stroke()
+    c.fillStyle = STARS[name]
+    c.fill()
+  }
+
   const dots = Object.fromEntries(Object.entries(COLORS).map(([name, rgb]) => [name, createLayer(32, 32, (c) => {
+    if (Theme.pop) {
+      paintStar(c, name)
+      return
+    }
     const fill = c.createRadialGradient(0, 0, 0, 0, 0, 16)
     fill.addColorStop(0, 'rgba(255,255,255,1)')
     fill.addColorStop(0.25, `rgba(${rgb},.9)`)
@@ -73,11 +99,11 @@ const Effects = (() => {
       g.fill()
       g.restore()
     })
-    g.globalCompositeOperation = 'lighter'
+    if (!Theme.pop) g.globalCompositeOperation = 'lighter'
     particles.filter((p) => p.kind === 'glow').forEach((p) => {
       const k = 1 - p.age / p.life
-      const size = p.size * (0.5 + k)
-      g.globalAlpha = k
+      const size = p.size * (0.5 + k) * Theme.pick(1, 1.25)
+      g.globalAlpha = Theme.pick(k, Math.min(1, k * 3))
       g.drawImage(dots[p.color], p.x - size, p.y - size, size * 2, size * 2)
     })
     g.restore()
@@ -99,7 +125,7 @@ const Effects = (() => {
 
   function drawSnow(g, snow) {
     snow.forEach((s) => {
-      if (s.depth > 0.72) {
+      if (s.depth > 0.72 && !Theme.pop) {
         const size = 5 + s.depth * 7
         g.globalAlpha = 0.4
         g.drawImage(dots.white, s.x - size, s.y - size, size * 2, size * 2)
@@ -122,11 +148,11 @@ const Effects = (() => {
   // 数珠のゲージ。残りの煩悩が玉の数、貯めた分だけ灯り、撞くたびに1つ弾ける
   function beads(g, W, H, t, { total, cleared, lit, full }) {
     const { r } = layout(W, H)
-    const size = r * 0.048
+    const size = r * Theme.pick(0.048, 0.054)
     for (let i = cleared; i < total; i++) {
       const [x, y] = beadPosition(W, H, i, total)
       const on = i < cleared + lit
-      g.fillStyle = on ? '#ffb347' : 'rgba(58,32,40,.85)'
+      g.fillStyle = on ? Theme.pick('#ffb347', `hsl(${i * 10 + t * 120},95%,62%)`) : Theme.pick('rgba(58,32,40,.85)', 'rgba(42,20,88,.6)')
       g.beginPath()
       g.arc(x, y, size, 0, TAU)
       g.fill()
@@ -135,7 +161,7 @@ const Effects = (() => {
       g.arc(x - size * 0.3, y - size * 0.35, size * 0.32, 0, TAU)
       g.fill()
     }
-    if (lit === 0) return
+    if (lit === 0 || Theme.pop) return
     g.save()
     g.globalCompositeOperation = 'lighter'
     const pulse = full ? 1.5 + 0.6 * Math.sin(t * 22) : 1
@@ -149,9 +175,35 @@ const Effects = (() => {
     g.restore()
   }
 
+  // 漫画のような打撃の星と、はっきりした輪
+  function popRipple(g, s, unit, k, radius) {
+    g.save()
+    g.globalAlpha = Math.min(1, k * 1.5) * s.alpha
+    g.strokeStyle = s.big ? '#fff27a' : '#ffffff'
+    g.lineWidth = unit * (s.big ? 0.06 : 0.018) * k
+    g.beginPath()
+    g.arc(s.x, s.y, radius, 0, TAU)
+    g.stroke()
+    const hit = s.age / (s.big ? 0.4 : 0.14)
+    if (hit < 1) {
+      const size = unit * (s.big ? 0.5 : 0.13) * (0.6 + 0.4 * hit)
+      g.globalAlpha = 1
+      ;[[1.12, Theme.ink], [1, '#ffd92e'], [0.6, '#ffffff']].forEach(([scale, color]) => {
+        starPath(g, s.x, s.y, size * scale, size * scale * 0.55, 11, s.x + s.age)
+        g.fillStyle = color
+        g.fill()
+      })
+    }
+    g.restore()
+  }
+
   function ripple(g, s, unit) {
     const k = 1 - s.age / s.life
     const radius = s.age * unit * (s.big ? 2.4 : 1.5)
+    if (Theme.pop) {
+      popRipple(g, s, unit, k, radius)
+      return
+    }
     const width = unit * (s.big ? 0.2 : 0.06) * k + 1
     const inner = Math.max(0, radius - width)
     const fill = g.createRadialGradient(s.x, s.y, inner, s.x, s.y, radius + width * 0.25)
@@ -193,10 +245,10 @@ const Effects = (() => {
     g.translate(x, y)
     g.font = `bold ${size}px ${FONT}`
     g.lineJoin = 'round'
-    g.lineWidth = size * 0.2
-    g.strokeStyle = hot ? 'rgba(110,15,5,.9)' : 'rgba(10,10,40,.85)'
+    g.lineWidth = size * Theme.pick(0.2, 0.28)
+    g.strokeStyle = Theme.pick(hot ? 'rgba(110,15,5,.9)' : 'rgba(10,10,40,.85)', Theme.ink)
     g.strokeText(value, 0, 0)
-    g.fillStyle = Scene.gradient(g, 0, -size * 0.45, 0, size * 0.45, hot ? ['#fffbe0', '#ffb648', '#ff5a2a'] : ['#fffdf0', '#ffe08a', '#e8a63c'])
+    g.fillStyle = Scene.gradient(g, 0, -size * 0.45, 0, size * 0.45, hot ? Theme.pick(['#fffbe0', '#ffb648', '#ff5a2a'], ['#fff27a', '#ff9ad5', '#ff5fb0']) : Theme.pick(['#fffdf0', '#ffe08a', '#e8a63c'], ['#ffffff', '#fff27a', '#ffd92e']))
     g.fillText(value, 0, 0)
     g.restore()
   }

@@ -1,14 +1,20 @@
 // 鐘楼・鐘・撞木。鐘は「冷えた鐘」と「灼けた鐘」を先に描き、熱に応じて重ねる。
 const Tower = (() => {
   const { TAU, FONT, layout, createLayer, gradient, glow, shape, seeded } = Scene
-  const COLD = {
+  const COLD = Theme.pick({
     body: ['#12251f', '#3f6355', '#a9cdb9', '#5f8674', '#2a463c', '#0e1c18'], line: 'rgba(6,18,14,.7)', light: 'rgba(200,235,215,.45)',
     text: '#e9cf86', rim: 'rgba(200,220,255,.75)', patina: '120,190,160',
-  }
-  const HOT = {
+  }, {
+    body: ['#f09a1a', '#ffc22e', '#fff2a0', '#ffd23f', '#ffb020', '#e07f10'], line: 'rgba(200,95,10,.75)', light: 'rgba(255,250,200,.8)',
+    text: '#d9361f', rim: 'rgba(255,255,255,0)', patina: '255,225,110',
+  })
+  const HOT = Theme.pick({
     body: ['#5a1408', '#c8481a', '#fff0b0', '#ffad4a', '#c43e14', '#4a0e06'], line: 'rgba(110,20,0,.6)', light: 'rgba(255,245,200,.8)',
     text: '#fffbe6', rim: 'rgba(255,240,190,1)', patina: '255,150,60',
-  }
+  }, {
+    body: ['#e0215f', '#ff4d6d', '#ffe27a', '#ff8a4a', '#ff3d6e', '#c4124f'], line: 'rgba(150,10,60,.7)', light: 'rgba(255,245,200,.9)',
+    text: '#8f0f3c', rim: 'rgba(255,255,255,0)', patina: '255,170,90',
+  })
   let layers = null
 
   function bellPath(c, r) {
@@ -77,6 +83,10 @@ const Tower = (() => {
     }
     c.restore()
     lotus(c, -r * 0.6, r * 1.6, r * 0.15, p)
+    if (Theme.pop) {
+      popFace(c, r, p)
+      return
+    }
     // 彫り込んだ金文字
     c.font = `bold ${r * 0.34}px ${FONT}`
     ;[['除', 0.86], ['夜', 1.2]].forEach(([text, k]) => {
@@ -89,6 +99,41 @@ const Tower = (() => {
     bellPath(c, r)
     c.strokeStyle = gradient(c, -r, 0, r, 0, [p.rim, 'rgba(255,255,255,0)', 'rgba(255,255,255,0)', 'rgba(255,190,110,.35)'])
     c.lineWidth = r * 0.025
+    c.stroke()
+  }
+
+  // ポップ版: 太い輪郭と顔
+  function popFace(c, r, p) {
+    c.font = `bold ${r * 0.25}px ${FONT}`
+    c.fillStyle = p.text
+    c.fillText('除夜', 0, r * 0.83)
+    ;[-1, 1].forEach((side) => {
+      c.fillStyle = Theme.ink
+      c.beginPath()
+      c.ellipse(side * r * 0.2, r * 1.08, r * 0.055, r * 0.08, 0, 0, TAU)
+      c.fill()
+      c.fillStyle = '#fff'
+      c.beginPath()
+      c.arc(side * r * 0.2 + r * 0.018, r * 1.05, r * 0.022, 0, TAU)
+      c.fill()
+      c.fillStyle = 'rgba(255,90,110,.6)'
+      c.beginPath()
+      c.ellipse(side * r * 0.35, r * 1.19, r * 0.075, r * 0.045, 0, 0, TAU)
+      c.fill()
+    })
+    c.fillStyle = Theme.ink
+    c.beginPath()
+    c.arc(0, r * 1.14, r * 0.085, 0, Math.PI)
+    c.fill()
+    bellPath(c, r)
+    outline(c, r)
+  }
+
+  function outline(c, r) {
+    if (!Theme.pop) return
+    c.strokeStyle = Theme.ink
+    c.lineWidth = r * 0.05
+    c.lineJoin = 'round'
     c.stroke()
   }
 
@@ -115,9 +160,12 @@ const Tower = (() => {
   function post(c, x, r, top, bottom) {
     const w = r * 0.13
     const rand = seeded(Math.round(x))
-    c.fillStyle = gradient(c, x - w, 0, x + w, 0, ['#8a5a36', '#6b4023', '#2a160c'])
-    c.fillRect(x - w, top, w * 2, bottom - top)
-    c.strokeStyle = 'rgba(25,10,4,.35)'
+    c.fillStyle = gradient(c, x - w, 0, x + w, 0, Theme.pick(['#8a5a36', '#6b4023', '#2a160c'], ['#ff7a5c', '#ff5340', '#d92f3a']))
+    c.beginPath()
+    c.rect(x - w, top, w * 2, bottom - top)
+    c.fill()
+    outline(c, r)
+    c.strokeStyle = Theme.pick('rgba(25,10,4,.35)', 'rgba(0,0,0,0)')
     c.lineWidth = 1
     for (let i = 0; i < 5; i++) {
       const gx = x - w * 0.8 + rand() * w * 1.6
@@ -126,7 +174,7 @@ const Tower = (() => {
       c.bezierCurveTo(gx + 2, top + (bottom - top) * 0.3, gx - 2, top + (bottom - top) * 0.6, gx + 1, bottom)
       c.stroke()
     }
-    c.fillStyle = gradient(c, x - r * 0.3, 0, x + r * 0.3, 0, ['#8c92ac', '#474c68'])
+    c.fillStyle = gradient(c, x - r * 0.3, 0, x + r * 0.3, 0, Theme.pick(['#8c92ac', '#474c68'], ['#8f7cf0', '#5b42c8']))
     shape(c, [[x - r * 0.3, bottom + r * 0.06], [x - r * 0.22, bottom - r * 0.14], [x + r * 0.22, bottom - r * 0.14], [x + r * 0.3, bottom + r * 0.06]])
     c.fill()
     c.fillStyle = '#c3cdef'
@@ -149,8 +197,9 @@ const Tower = (() => {
   function roof(c, mid, half, eave, r) {
     const rand = seeded(11)
     roofPath(c, mid, half, eave, r)
-    c.fillStyle = gradient(c, 0, eave - r * 0.92, 0, eave, ['#4a5078', '#2a2e4c', '#12142a'])
+    c.fillStyle = gradient(c, 0, eave - r * 0.92, 0, eave, Theme.pick(['#4a5078', '#2a2e4c', '#12142a'], ['#35d0d6', '#1fa8c4', '#1684b4']))
     c.fill()
+    outline(c, r)
     c.save()
     c.clip()
     for (let i = -16; i <= 16; i++) {
@@ -181,8 +230,9 @@ const Tower = (() => {
       c.lineTo(x, y + rand() * r * 0.13)
     }
     c.closePath()
-    c.fillStyle = gradient(c, 0, eave - r * 1.1, 0, eave - r * 0.2, ['#ffffff', '#d5defa', '#94a3da'])
+    c.fillStyle = gradient(c, 0, eave - r * 1.1, 0, eave - r * 0.2, Theme.pick(['#ffffff', '#d5defa', '#94a3da'], ['#ffffff', '#ffffff', '#dfe4ff']))
     c.fill()
+    outline(c, r)
     // つらら
     for (let i = -11; i <= 11; i++) {
       const u = (i + rand() * 0.6) / 12
@@ -225,12 +275,15 @@ const Tower = (() => {
     const half = (right - left) / 2
     ;[left, right].forEach((px) => post(c, px, r, beam, ground))
     // 軒下の組物
-    c.fillStyle = '#2d190e'
+    c.fillStyle = Theme.pick('#2d190e', '#7a1c4a')
     c.fillRect(left - r * 0.45, beam - r * 0.1, right - left + r * 0.9, r * 0.12)
-    c.fillStyle = gradient(c, 0, beam, 0, beam + r * 0.22, ['#97643d', '#6d4326', '#351d10'])
-    c.fillRect(left - r * 0.4, beam, right - left + r * 0.8, r * 0.22)
+    c.fillStyle = gradient(c, 0, beam, 0, beam + r * 0.22, Theme.pick(['#97643d', '#6d4326', '#351d10'], ['#ff8a66', '#ff5340', '#d92f3a']))
+    c.beginPath()
+    c.rect(left - r * 0.4, beam, right - left + r * 0.8, r * 0.22)
+    c.fill()
+    outline(c, r)
     for (let i = 0; i <= 12; i++) {
-      c.fillStyle = i % 2 ? '#7d4f2e' : '#54321c'
+      c.fillStyle = i % 2 ? Theme.pick('#7d4f2e', '#ffd23f') : Theme.pick('#54321c', '#ff9a3d')
       c.fillRect(left - r * 0.35 + i * ((right - left + r * 0.6) / 12), beam - r * 0.09, r * 0.1, r * 0.1)
     }
     c.fillStyle = '#d9b25c'
@@ -292,10 +345,11 @@ const Tower = (() => {
         g.stroke()
       })
     })
-    g.fillStyle = gradient(g, 0, sy - h, 0, sy + h, ['#d9a566', '#a86f3a', '#5a3316'])
+    g.fillStyle = gradient(g, 0, sy - h, 0, sy + h, Theme.pick(['#d9a566', '#a86f3a', '#5a3316'], ['#ffc887', '#f39a4d', '#cf6d2c']))
     g.beginPath()
-    g.roundRect(tip - r * 1.45, sy - h, r * 1.42, h * 2, h * 0.35)
+    g.roundRect(tip - r * 1.45, sy - h, r * 1.42, h * 2, h * Theme.pick(0.35, 0.8))
     g.fill()
+    outline(g, r)
     g.strokeStyle = 'rgba(70,35,10,.35)'
     g.lineWidth = 1
     ;[-0.5, -0.1, 0.35].forEach((k) => {

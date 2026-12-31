@@ -2,15 +2,21 @@
 const Scene = (() => {
   const MARGIN = 60 // 画面が揺れても端が見えない余白
   const TAU = Math.PI * 2
-  const FONT = '"Hiragino Mincho ProN", "Yu Mincho", serif'
-  const NIGHT = {
+  const FONT = Theme.pick('"Hiragino Mincho ProN", "Yu Mincho", serif', '"Hiragino Maru Gothic ProN", "Arial Rounded MT Bold", sans-serif')
+  const NIGHT = Theme.pick({
     sky: ['#03061a', '#0d1540', '#2b2f6b', '#51487f'], far: ['#2c3570', '#1b2150'], mid: ['#161c46', '#0f1436'], near: '#070a20',
     snow: ['#a9b6e2', '#5a68a8', '#2c3570'], cap: 'rgba(200,215,255,.35)', mist: 'rgba(120,130,200,', window: 1, stone: ['#5a607c', '#2c3150'],
-  }
-  const DAWN = {
+  }, {
+    sky: ['#24106e', '#5527b8', '#a845d6', '#ff86c3'], far: ['#8a63f0', '#6a45dc'], mid: ['#5f3bd0', '#4a2ab4'], near: '#32188a',
+    snow: ['#ffffff', '#e2e6ff', '#b7bfff'], cap: 'rgba(255,255,255,.95)', mist: 'rgba(255,160,225,', window: 1, stone: ['#a9b2ff', '#6d6fe0'],
+  })
+  const DAWN = Theme.pick({
     sky: ['#2f5597', '#8a86b8', '#f0a184', '#ffe0a0'], far: ['#b9809a', '#94627f'], mid: ['#7d4f70', '#643e5e'], near: '#3a2540',
     snow: ['#fff4e6', '#f3cdbf', '#c993a4'], cap: 'rgba(255,225,205,.6)', mist: 'rgba(255,205,170,', window: 0.35, stone: ['#a08c94', '#5f4b5c'],
-  }
+  }, {
+    sky: ['#2fb4ff', '#8fe3ff', '#fff3b8', '#ffc76a'], far: ['#7fd6b8', '#5cc4a0'], mid: ['#46b48c', '#35a07a'], near: '#1f7d68',
+    snow: ['#ffffff', '#fff2f6', '#ffd3e2'], cap: 'rgba(255,255,255,.95)', mist: 'rgba(255,255,255,', window: 0.6, stone: ['#c9ccff', '#8f92ea'],
+  })
   let layers = null
 
   const layout = (W, H) => {
@@ -118,8 +124,8 @@ const Scene = (() => {
     const steps = 90
     const points = Array.from({ length: steps + 1 }, (_, i) => {
       const u = i / steps
-      const wave = 0.5 + 0.26 * Math.sin(u * 6 + seed) + 0.16 * Math.sin(u * 15 + seed * 2) + 0.05 * Math.sin(u * 41 + seed)
-      return [-MARGIN + u * (W + MARGIN * 2), base - height * (wave + rand() * 0.05)]
+      const wave = 0.5 + 0.26 * Math.sin(u * 6 + seed) + 0.16 * Math.sin(u * 15 + seed * 2) + Theme.pick(0.05, 0) * Math.sin(u * 41 + seed)
+      return [-MARGIN + u * (W + MARGIN * 2), base - height * (wave + rand() * Theme.pick(0.05, 0))]
     })
     shape(c, [...points, [W + MARGIN, base + 2], [-MARGIN, base + 2]])
     c.fillStyle = gradient(c, 0, base - height, 0, base, colors)
@@ -375,7 +381,7 @@ const Scene = (() => {
     g.restore()
   }
 
-  const vignette = (g, W, H, alpha) => put(g, W, H, layers.vignette, alpha)
+  const vignette = (g, W, H, alpha) => put(g, W, H, layers.vignette, alpha * Theme.pick(1, 0.25))
 
   return { FONT, TAU, layout, build, background, vignette, createLayer, gradient, glow, shape, seeded }
 })()

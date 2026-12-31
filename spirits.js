@@ -8,6 +8,61 @@ const Spirits = (() => {
 
   const fontSize = (b, unit) => (b.boss ? Math.min(unit * 0.085, (unit * 0.4) / [...b.word].length) : Math.max(11, unit * 0.025) * b.scale)
 
+  // ポップ版: まるい色とりどりのおばけ
+  const CANDY = [['#ff9ad5', '#ff5fb0'], ['#8fe8ff', '#3fc0f5'], ['#b6f58a', '#5fd36a'], ['#ffe680', '#ffc02e'], ['#c9a6ff', '#9565f5'], ['#ffb58a', '#ff7d4d']]
+  const candy = (word) => CANDY[[...word].reduce((sum, ch) => sum + ch.codePointAt(0), 0) % CANDY.length]
+
+  function paintPop(c, word, size, w, h, gold, boss) {
+    const [light, deep] = gold ? ['#fffbd0', '#ffd23f'] : boss ? ['#ff7a8a', '#f02a55'] : candy(word)
+    c.strokeStyle = Theme.ink
+    c.lineWidth = size * 0.13
+    c.lineJoin = 'round'
+    c.fillStyle = boss ? '#ffe27a' : deep
+    ;[-1, 1].forEach((side) => {
+      c.beginPath()
+      c.moveTo(side * w * 0.3, -h * 0.85)
+      c.quadraticCurveTo(side * w * 0.5, -h * 1.5, side * w * 0.72, -h * (boss ? 1.7 : 1.35))
+      c.quadraticCurveTo(side * w * 0.85, -h, side * w * 0.8, -h * 0.5)
+      c.closePath()
+      c.fill()
+      c.stroke()
+    })
+    c.beginPath()
+    c.roundRect(-w, -h, w * 2, h * 2, h * 0.95)
+    c.fillStyle = gradient(c, 0, -h, 0, h, [light, deep])
+    c.fill()
+    c.stroke()
+    c.fillStyle = 'rgba(255,255,255,.55)'
+    c.beginPath()
+    c.ellipse(-w * 0.62, -h * 0.6, size * 0.28, size * 0.12, -0.4, 0, TAU)
+    c.fill()
+    ;[-1, 1].forEach((side) => popEye(c, side * size * 0.42, -h * 0.45, size * 0.27, gold))
+    c.font = `bold ${size}px ${FONT}`
+    c.lineWidth = size * 0.24
+    c.strokeText(word, 0, h * 0.36)
+    c.fillStyle = '#fff'
+    c.fillText(word, 0, h * 0.36)
+  }
+
+  function popEye(c, x, y, s, happy) {
+    c.beginPath()
+    if (happy) {
+      c.lineWidth = s * 0.45
+      c.arc(x, y + s * 0.3, s * 0.7, Math.PI, TAU)
+      c.stroke()
+      return
+    }
+    c.fillStyle = '#fff'
+    c.arc(x, y, s, 0, TAU)
+    c.fill()
+    c.lineWidth = s * 0.3
+    c.stroke()
+    c.fillStyle = Theme.ink
+    c.beginPath()
+    c.arc(x, y + s * 0.15, s * 0.5, 0, TAU)
+    c.fill()
+  }
+
   // 炎のように上が揺らめく輪郭
   function flame(c, w, h) {
     c.beginPath()
@@ -74,10 +129,12 @@ const Spirits = (() => {
     const hit = cache.get(key)
     if (hit) return hit
     const w = ([...b.word].length * size + size * 1.3) / 2
-    const h = size * 1.05
+    const h = size * Theme.pick(1.05, 1.3)
     const halfW = w * 1.5
     const halfH = h * 2.4
-    const image = createLayer(halfW * 2, halfH * 2, (c) => paint(c, b.word, size, w, h, gold ? GOLD : b.boss ? BOSS : SMALL, b.boss), halfW, halfH)
+    const image = createLayer(halfW * 2, halfH * 2, (c) => (Theme.pop
+      ? paintPop(c, b.word, size, w, h, gold, b.boss)
+      : paint(c, b.word, size, w, h, gold ? GOLD : b.boss ? BOSS : SMALL, b.boss)), halfW, halfH)
     const made = { image, halfW, halfH }
     cache = new Map([...cache, [key, made]])
     return made

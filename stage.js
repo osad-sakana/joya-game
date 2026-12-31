@@ -129,7 +129,7 @@ const Stage = (() => {
       flash: Math.max(0, fx.flash - dt * 1.1),
       dawn: state.phase === 'done' ? Math.min(1, fx.dawn + dt / 3.2) : 0,
       zoom: towards(fx.zoom, pause ? 1.22 : 1 + power * 0.11, pause ? 2.2 : 4, dt),
-      dark: towards(fx.dark, pause ? 0.72 : power * 0.38, 5, dt),
+      dark: towards(fx.dark, pause ? Theme.pick(0.72, 0.5) : power * Theme.pick(0.38, 0.1), 5, dt),
       heat: towards(fx.heat, heat, 7, dt),
       punch: fx.punch * Math.pow(0.004, dt),
       slow: Math.max(0, fx.slow - dt * 1.4),
