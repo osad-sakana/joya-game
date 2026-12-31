@@ -88,8 +88,18 @@ const Effects = (() => {
     kind: 'petal', color: PETALS[Math.floor(rand(0, PETALS.length))], x: rand(-W * 0.2, W), y: -20, vx: rand(20, 70), vy: rand(50, 110), gravity: 0, size: rand(4, 9), life: 12, age: 0, spin: rand(1, 4),
   })
 
+  // 弾けた後、連打数の数字へ吸い込まれる星
+  const collect = (x, y, count, home, options) => burst(x, y, count, options).map((p) => ({ ...p, home, life: 0.8 }))
+
+  function move(p, dt) {
+    const next = { ...p, age: p.age + dt, x: p.x + p.vx * dt, y: p.y + p.vy * dt, vy: p.vy + p.gravity * dt }
+    if (!p.home || p.age < 0.22) return next
+    const pull = 1 - Math.exp(-11 * dt)
+    return { ...next, x: p.x + (p.home[0] - p.x) * pull, y: p.y + (p.home[1] - p.y) * pull }
+  }
+
   const step = (particles, dt) => particles
-    .map((p) => ({ ...p, age: p.age + dt, x: p.x + p.vx * dt, y: p.y + p.vy * dt, vy: p.vy + p.gravity * dt }))
+    .map((p) => move(p, dt))
     .filter((p) => p.age < p.life)
     .slice(-MAX_PARTICLES)
 
@@ -200,7 +210,7 @@ const Effects = (() => {
     g.arc(s.x, s.y, radius, 0, TAU)
     g.stroke()
     const hit = s.age / (s.big ? 0.4 : 0.14)
-    if (hit < 1) {
+    if (hit < 1 && !s.soft) {
       const size = unit * (s.big ? 0.5 : 0.13) * (0.6 + 0.4 * hit)
       g.globalAlpha = 1
       ;[[1.12, Theme.ink], [1, '#ffd92e'], [0.6, '#ffffff']].forEach(([scale, color]) => {
@@ -253,20 +263,22 @@ const Effects = (() => {
     g.restore()
   }
 
-  function number(g, x, y, value, size, hot) {
+  // colors と tilt は連打数の派手な表示に使う
+  function number(g, x, y, value, size, hot, { colors, tilt = 0 } = {}) {
     g.save()
     g.textAlign = 'center'
     g.textBaseline = 'middle'
     g.translate(x, y)
+    g.rotate(tilt)
     g.font = `bold ${size}px ${FONT}`
     g.lineJoin = 'round'
     g.lineWidth = size * Theme.pick(0.2, 0.28)
     g.strokeStyle = Theme.pick(hot ? 'rgba(110,15,5,.9)' : 'rgba(10,10,40,.85)', Theme.ink)
     g.strokeText(value, 0, 0)
-    g.fillStyle = Scene.gradient(g, 0, -size * 0.45, 0, size * 0.45, hot ? Theme.pick(['#fffbe0', '#ffb648', '#ff5a2a'], ['#fff27a', '#ff9ad5', '#ff5fb0']) : Theme.pick(['#fffdf0', '#ffe08a', '#e8a63c'], ['#ffffff', '#fff27a', '#ffd92e']))
+    g.fillStyle = Scene.gradient(g, 0, -size * 0.45, 0, size * 0.45, colors || (hot ? Theme.pick(['#fffbe0', '#ffb648', '#ff5a2a'], ['#fff27a', '#ff9ad5', '#ff5fb0']) : Theme.pick(['#fffdf0', '#ffe08a', '#e8a63c'], ['#ffffff', '#fff27a', '#ffd92e'])))
     g.fillText(value, 0, 0)
     g.restore()
   }
 
-  return { burst, firework, inhale, roofSnow, petal, step, draw, createSnow, stepSnow, drawSnow, beads, beadPosition, ripple, wind, number }
+  return { burst, collect, firework, inhale, roofSnow, petal, step, draw, createSnow, stepSnow, drawSnow, beads, beadPosition, ripple, wind, number }
 })()

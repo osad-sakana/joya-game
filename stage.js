@@ -3,7 +3,7 @@ const Stage = (() => {
   const canvas = document.getElementById('stage')
   const g = canvas.getContext('2d')
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)') // 揺れ・寄り・閃光を抑える設定
-  const FX = { swing: 0, phase: 0, strike: 1, shake: 0, wind: 0, flash: 0, dawn: 0, zoom: 1, dark: 0, heat: 0, punch: 0, slow: 0, rays: 0 }
+  const FX = { swing: 0, phase: 0, strike: 1, shake: 0, wind: 0, flash: 0, dawn: 0, zoom: 1, dark: 0, heat: 0, punch: 0, slow: 0, rays: 0, fever: 0, tier: 0, rest: 0 }
 
   let W = 0
   let H = 0
@@ -62,6 +62,46 @@ const Stage = (() => {
     fx = FX
   }
 
+  const comboHome = () => [W / 2, H * 0.8]
+
+  // 節目と打ち止めのごほうび。大きい輪、花火、寄り、一瞬のスロー
+  function celebrate(state, hx, hy) {
+    const milestone = Logic.milestoneOf(state.struck)
+    const last = state.phase === 'cooldown'
+    if (!Theme.pop || state.phase === 'done' || (!milestone && !last)) return
+    const level = milestone || Math.min(4, 1 + Math.floor(state.struck / 25))
+    fx = { ...fx, shake: 20 + level * 4, flash: 0.22, punch: 0.05 + level * 0.012, slow: 0.45 }
+    rings = [...rings, { x: hx, y: hy, age: 0, life: 0.9, big: true, alpha: 0.85 }]
+    particles = [...particles, ...Array.from({ length: level }, () => Effects.firework(W, H)).flat()]
+  }
+
+  // 一息を放った瞬間の爆発。貯めた量に比例して、煩悩を丸ごと吹き飛ばす
+  function blast(state, hx, hy) {
+    if (!Theme.pop || state.struck !== 1 || state.phase !== 'striking') return
+    const { unit, r } = Scene.layout(W, H)
+    const power = Math.min(1, state.queue / 100)
+    fx = { ...fx, shake: 14 + power * 34, flash: 0.15 + power * 0.45, punch: 0.04 + power * 0.1, slow: power * 0.5 }
+    rings = [...rings, ...[0, -0.09, -0.18].map((age) => ({ x: hx, y: hy, age, life: 0.6 + power * 0.6, big: true, soft: age < 0, alpha: 0.9 }))]
+    particles = [...particles, ...Effects.burst(hx, hy, Math.round(20 + power * 110), { speed: unit * (1 + power * 1.4), size: r * 0.11, life: 0.9, gravity: unit * 0.5 })]
+    bonnos = bonnos.map((b) => {
+      const d = Math.max(40, Math.hypot(b.x - hx, b.y - hy))
+      const push = unit * (b.boss ? 0.6 : 2.4) * power
+      return { ...b, vx: b.vx + ((b.x - hx) / d) * push, vy: b.vy + ((b.y - hy) / d) * push }
+    })
+  }
+
+  // 力が30・60・90を超えた時、鐘から輪が広がる
+  function chargeTier(state) {
+    const tier = state.phase === 'charging' ? Math.floor(state.power / 30) : 0
+    if (Theme.pop && tier > fx.tier) {
+      const { x, y, r, unit } = Scene.layout(W, H)
+      fx = { ...fx, punch: 0.05, shake: 10 + tier * 5 }
+      rings = [...rings, { x, y: y - r * 0.2, age: 0.02, life: 0.7, big: false, soft: true, alpha: 1 }]
+      particles = [...particles, ...Effects.burst(x, y, 14 + tier * 8, { color: 'gold', speed: unit * 1.1, size: r * 0.1, life: 0.6 })]
+    }
+    fx = { ...fx, tier }
+  }
+
   function strike(state) {
     const { x, y, r, unit } = Scene.layout(W, H)
     const final = state.phase === 'done'
@@ -69,7 +109,7 @@ const Stage = (() => {
     const hx = x - r
     const hy = y + r * 0.45
     fx = {
-      ...fx, strike: 0, swing: 1,
+      ...fx, strike: 0, swing: 1, rest: 0,
       phase: state.struck <= 8 || final ? 0 : fx.phase,
       shake: final ? 42 : 7 + heat * 13,
       flash: final ? 1 : 0.05 + heat * 0.06,
@@ -86,6 +126,9 @@ const Stage = (() => {
       ...Effects.burst(bx, by, 5, { color: 'ember', speed: unit * 0.3, size: r * 0.07, life: 0.5 }),
       ...Effects.roofSnow(W, H, final ? 90 : Math.round(12 - heat * 7)),
     ]
+    if (Theme.pop) particles = [...particles, ...Effects.collect(hx, hy, final ? 40 : 4, comboHome(), { speed: unit * 1.3, size: r * 0.1 })]
+    celebrate(state, hx, hy)
+    blast(state, hx, hy)
     launch(hx, hy, unit, Logic.strikeInterval(state.struck))
   }
 
@@ -95,8 +138,9 @@ const Stage = (() => {
     const target = bonnos.reduce((a, b) => (distance(b) < distance(a) ? b : a))
     const angle = Math.atan2(target.y - hy, target.x - hx)
     const speed = target.boss ? unit * 0.35 : unit * rand(0.8, 1.4)
+    const rush = Theme.pop && !target.boss && Math.random() < 0.28 ? rand(4, 7) : 0
     flying = [...flying, {
-      ...target, age: 0, life: target.boss ? 2.2 : 1.05, angle: 0,
+      ...target, rush, age: 0, life: target.boss ? 2.2 : rush ? 0.7 : 1.05, angle: 0,
       vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - unit * 0.35, spin: target.boss ? 0.5 : rand(-5, 5),
     }]
     const force = unit * unit * 0.12 * interval // 連打が速いほど1発を弱くし、端に溜まるのを防ぐ
@@ -134,6 +178,9 @@ const Stage = (() => {
       punch: fx.punch * Math.pow(0.004, dt),
       slow: Math.max(0, fx.slow - dt * 1.4),
       rays: towards(fx.rays, state.phase === 'striking' && !pause ? barrage(state) : 0, 8, dt),
+      fever: towards(fx.fever, state.phase === 'striking' && !pause ? clamp((state.struck - 28) / 40, 0, 1) : 0, 5, dt),
+      tier: fx.tier,
+      rest: fx.rest + dt, // 最後の打撃からの秒数
     }
   }
 
@@ -154,6 +201,7 @@ const Stage = (() => {
   function update(realDt, t, state, charging) {
     const dt = realDt * (1 - fx.slow * 0.75) // 最後の1発は一瞬ゆっくりになる
     fx = updateFx(state, realDt, charging)
+    chargeTier(state)
     const pause = Logic.isFinalPause(state)
     snow = Effects.stepSnow(snow, W, H, dt, t, fx.wind, pause ? 0.12 : 1)
     particles = Effects.step(emit(state, dt, charging), dt)
@@ -184,6 +232,22 @@ const Stage = (() => {
     return state.phase === 'charging' ? 'puff' : 'idle'
   }
 
+  // ポップ版: 連打数は増えていき、大きく虹色になる。打ち止めの後も余韻の間は残す
+  function drawCombo(t, state, unit) {
+    const heat = Math.min(1, state.struck / 80)
+    const hit = 1 - fx.strike
+    const fade = state.phase === 'striking' ? 1 : clamp(((state.phase === 'done' ? 2.6 : 1.3) - fx.rest) * 4, 0, 1)
+    if (fade <= 0) return
+    const hue = t * 220
+    const colors = state.struck >= 30 ? [0, 60, 120].map((d) => `hsl(${(hue + d) % 360},100%,68%)`) : undefined
+    const size = unit * (0.1 + heat * 0.13) * (1 + hit * 0.35 + (state.phase === 'cooldown' ? 0.15 : 0))
+    const tilt = calm.matches ? 0 : Math.sin(state.struck * 2.4) * 0.09 * hit
+    g.save()
+    g.globalAlpha = fade
+    Effects.number(g, W / 2, H * 0.8, state.struck, size, true, { colors, tilt })
+    g.restore()
+  }
+
   function draw(t, state) {
     const mood = bellMood(state)
     const { unit } = Scene.layout(W, H)
@@ -195,7 +259,7 @@ const Stage = (() => {
     Scene.background(g, W, H, t, fx.dawn)
     if (Theme.pop) {
       Pop.sky(g, W, H, t, fx.dawn)
-      if (fx.rays > 0.02 && !calm.matches) Pop.rays(g, W, H, t, fx.rays)
+      if (fx.rays > 0.02 && !calm.matches) Pop.rays(g, W, H, t, fx.rays, fx.fever)
     }
     bonnos.filter((b) => !b.boss).forEach((b) => Spirits.drifting(g, W, H, b, t, charge > 0.25 || mood === 'hit'))
     if (fx.dark > 0.01) {
@@ -217,9 +281,11 @@ const Stage = (() => {
     Scene.vignette(g, W, H, 0.85 * (1 - fx.dawn * 0.8))
     g.restore()
 
-    if (power > 0 && state.phase !== 'done') {
+    const barraging = state.struck > 0 && ['striking', 'cooldown', 'done'].includes(state.phase)
+    if (Theme.pop && barraging) drawCombo(t, state, unit)
+    else if (power > 0 && state.phase !== 'done') {
       const pop = state.phase === 'striking' ? 1 + (1 - fx.strike) * 0.3 : full ? 1 + Math.sin(t * 22) * 0.05 : 1
-      Effects.number(g, W / 2, H * 0.825, power, unit * (0.075 + power * 0.0005) * pop, full || state.phase === 'striking')
+      Effects.number(g, W / 2, H * 0.825, power, unit * (0.075 + power * Theme.pick(0.0005, 0.001)) * pop, full || state.phase === 'striking')
     }
     if (fx.flash > 0 && !calm.matches) {
       g.fillStyle = `rgba(255,248,225,${fx.flash})`

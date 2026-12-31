@@ -17,7 +17,7 @@ test('吹いている間は貯まるだけで撞かない', () => {
   const { s, strikes } = run(L.createState(), 2, true)
   assert.strictEqual(s.phase, 'charging')
   assert.strictEqual(strikes, 0)
-  assert.ok(s.power > 12 && s.power < 14)
+  assert.ok(s.power > 31 && s.power < 33)
 })
 
 test('息が途切れたらパワーの分だけ撞く', () => {
@@ -53,7 +53,7 @@ test('ゲージの基準は貯める時と連打時で同じ', () => {
 })
 
 test('一息で108なら一息成仏。最後の1発の前に溜める', () => {
-  let s = run(L.createState(), 11.5, true, 1).s
+  let s = run(L.createState(), 5, true, 1).s
   let paused = 0
   for (let i = 0; i < 1500; i++) {
     s = L.step(s, 0.02, { blowing: false, strength: 0 }).state
@@ -61,7 +61,7 @@ test('一息で108なら一息成仏。最後の1発の前に溜める', () => {
   }
   assert.strictEqual(s.cleared, 108)
   assert.ok(L.isPerfect(s))
-  assert.ok(paused > 1.2)
+  assert.ok(paused > 0.9)
 })
 
 test('二息なら一息成仏ではない', () => {
@@ -103,4 +103,11 @@ test('用意した煩悩は重複なしで、親玉を除く107個', () => {
   const { BONNO_WORDS } = require('./words.js')
   assert.strictEqual(new Set(BONNO_WORDS).size, BONNO_WORDS.length)
   assert.strictEqual(BONNO_WORDS.length, L.TOTAL - 1)
+})
+
+test('節目の一打の後だけ、一瞬ためる', () => {
+  assert.deepStrictEqual([9, 10, 30, 50, 80, 81].map(L.milestoneOf), [0, 1, 2, 3, 4, 0])
+  const hit = (struck) => L.step({ ...L.createState(), phase: 'striking', queue: 50, struck, cleared: struck, timer: 0 }, 0, { blowing: false, strength: 0 }).state
+  assert.ok(hit(29).timer > L.strikeInterval(30) + 0.1)
+  assert.ok(Math.abs(hit(30).timer - L.strikeInterval(31)) < 1e-9)
 })

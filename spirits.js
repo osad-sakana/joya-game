@@ -157,7 +157,7 @@ const Spirits = (() => {
     g.save()
     g.translate(b.x, b.y)
     g.rotate(b.angle)
-    const scale = 1 + b.age * 0.5
+    const scale = 1 + b.age * (b.rush || 0.5) // rush: 画面の手前へ飛んでくる勢い
     g.scale(scale, scale)
     stamp(g, sprite(b, unit, false), (1 - turn) * fade)
     const gold = sprite(b, unit, true)

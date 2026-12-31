@@ -55,6 +55,17 @@ function showEnd({ title, lead, lines, next }) {
   $('end').hidden = false
 }
 
+// ポップ版の打撃に重ねる音と振動
+function playPop() {
+  const final = state.phase === 'done'
+  const milestone = Logic.milestoneOf(state.struck)
+  if (state.struck === 1) Sound.blast(state.queue / Logic.TOTAL)
+  if (final) Sound.drop()
+  else Sound.chime(state.struck - 1)
+  if (milestone && !final) Sound.milestone(milestone)
+  if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(final ? 300 : milestone ? 60 : 15)
+}
+
 function updateRules(dt, level) {
   const blowing = playing && (holding || (level !== null && Logic.isBlowing(level, noiseFloor)))
   if (!playing) return false
@@ -64,7 +75,7 @@ function updateRules(dt, level) {
   state = result.state
   if (result.strikes) {
     Sound.bell(state.phase === 'done', Math.min(1, state.struck / 30))
-    if (Theme.pop && state.phase !== 'done') Sound.chime(state.struck - 1)
+    if (Theme.pop) playPop()
     Stage.strike(state)
   }
   if (before !== 'cooldown' && state.phase === 'cooldown') Sound.hush()

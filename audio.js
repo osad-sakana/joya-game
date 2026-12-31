@@ -8,7 +8,7 @@ const Sound = (() => {
     [0.5, 0.5, 7], [1, 1, 6], [1.011, 0.8, 6], [1.19, 0.35, 3.5], [2.0, 0.45, 3], [2.013, 0.35, 3],
     [2.74, 0.35, 1.8], [3.76, 0.22, 1.1], [5.4, 0.16, 0.5], [6.9, 0.1, 0.3],
   ]
-  let ctx, dry, wet, noise, analyser, samples
+  let ctx, dry, wet, noise, hiss, analyser, samples
   let voices = []
 
   function createNoise(seconds, shape) {
@@ -25,11 +25,14 @@ const Sound = (() => {
     const master = ctx.createDynamicsCompressor()
     master.threshold.value = -18
     const volume = ctx.createGain()
-    volume.gain.value = 0.8 // 連打のピークが1を超えて割れないように
-    master.connect(volume).connect(ctx.destination)
+    volume.gain.value = 0.45
+    const limiter = ctx.createWaveShaper() // 音が重なっても割れないよう、上限の手前でなだらかに抑える
+    limiter.curve = Float32Array.from({ length: 2049 }, (_, i) => Math.tanh((i / 1024 - 1) * 2) * 0.95)
+    master.connect(volume).connect(limiter).connect(ctx.destination)
     const reverb = ctx.createConvolver()
     reverb.buffer = createNoise(REVERB_SECONDS, (u) => Math.pow(1 - u, 3))
     noise = createNoise(0.2, (u) => Math.pow(1 - u, 4))
+    hiss = createNoise(1.5, () => 0.6)
     dry = ctx.createGain()
     wet = ctx.createGain()
     dry.connect(master)
@@ -90,13 +93,59 @@ const Sound = (() => {
     }
   }
 
-  // ポップ版: 連打に合わせて音階を上り下りする高い音。step は何打目か
+  // ポップ版: 10打ごとに半音ずつ上の音階を駆け上がり、最後まで上がり続ける。step は何打目か
   function chime(step) {
     const SCALE = [0, 2, 4, 7, 9]
-    const RANGE = 15
-    const lap = step % (RANGE * 2)
-    const degree = lap < RANGE ? lap : RANGE * 2 - lap
-    note(523.25 * 2 ** (Math.floor(degree / 5) + SCALE[degree % 5] / 12), 0, 0.1, 0.45)
+    const degree = step % 10
+    const semitones = 12 * Math.floor(degree / 5) + SCALE[degree % 5] + Math.floor(step / 10)
+    note(392 * 2 ** (semitones / 12), 0, 0.13, 0.35)
+    kick(150, 0.13, 0.35)
+  }
+
+  // 節目: 和音とシンバル。level が上がるほど高い
+  function milestone(level) {
+    ;[0, 4, 7, 12].forEach((n) => note(392 * 2 ** ((n + level * 2) / 12), 0, 0.12, 0.6))
+    crash(0.3, 0.5)
+  }
+
+  // 一息を放った瞬間の爆発。power: 0〜1
+  function blast(power) {
+    kick(180, 0.5 + power * 0.7, 0.3 + power * 0.4)
+    crash(0.1 + power * 0.3, 0.3 + power * 0.8)
+  }
+
+  // 最後の一打: 腹に来る低音とシンバル
+  function drop() {
+    kick(120, 1.6, 0.7)
+    crash(0.45, 1.4)
+  }
+
+  function kick(freq, decay, volume) {
+    const t = ctx.currentTime
+    const osc = ctx.createOscillator()
+    const env = ctx.createGain()
+    osc.frequency.setValueAtTime(freq, t)
+    osc.frequency.exponentialRampToValueAtTime(36, t + decay * 0.7)
+    env.gain.setValueAtTime(volume, t)
+    env.gain.exponentialRampToValueAtTime(0.0001, t + decay)
+    osc.connect(env).connect(dry)
+    osc.start(t)
+    osc.stop(t + decay)
+  }
+
+  function crash(volume, decay) {
+    const t = ctx.currentTime
+    const src = ctx.createBufferSource()
+    const filter = ctx.createBiquadFilter()
+    const env = ctx.createGain()
+    src.buffer = hiss
+    filter.type = 'highpass'
+    filter.frequency.value = 5000
+    env.gain.setValueAtTime(volume, t)
+    env.gain.exponentialRampToValueAtTime(0.0001, t + decay)
+    src.connect(filter).connect(env).connect(dry)
+    src.start(t)
+    src.stop(t + decay)
   }
 
   // クリア: 明るい和音の駆け上がり
@@ -152,5 +201,5 @@ const Sound = (() => {
     return Math.sqrt(samples.reduce((s, v) => s + v * v, 0) / samples.length)
   }
 
-  return { init, bell, chime, fanfare, hush, sunrise, startMic, level }
+  return { init, bell, chime, milestone, blast, drop, fanfare, hush, sunrise, startMic, level }
 })()

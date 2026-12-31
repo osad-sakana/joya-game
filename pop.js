@@ -156,16 +156,21 @@ const Pop = (() => {
     })
   }
 
-  // 連打の勢いを見せる集中線
-  function rays(g, W, H, t, strength) {
+  // 連打の勢いを見せる集中線。fever が上がると空ごと虹色に回る
+  function rays(g, W, H, t, strength, fever) {
     const { x, y, r } = layout(W, H)
     const far = Math.hypot(W, H)
     const beat = Math.floor(t * 14)
+    if (fever > 0.02) {
+      g.fillStyle = `hsla(${255 + 70 * Math.sin(t * 2.2)},95%,60%,${fever * 0.32})`
+      g.fillRect(-60, -60, W + 120, H + 120)
+    }
     g.fillStyle = `rgba(255,255,255,${strength * 0.3})`
     for (let i = 0; i < 34; i++) {
       const jitter = Math.sin(i * 91.7 + beat * 37.3)
       const a = (i / 34) * TAU + jitter * 0.08
-      const width = 0.012 + 0.022 * Math.abs(jitter)
+      const width = (0.012 + 0.022 * Math.abs(jitter)) * (1 + fever * 1.3)
+      if (fever > 0.02) g.fillStyle = `hsla(${i * 32 + t * 160},100%,72%,${0.3 + fever * 0.3})`
       const from = r * (2.7 + jitter * 0.5)
       shape(g, [[x + Math.cos(a) * from, y + Math.sin(a) * from], [x + Math.cos(a - width) * far, y + Math.sin(a - width) * far], [x + Math.cos(a + width) * far, y + Math.sin(a + width) * far]])
       g.fill()

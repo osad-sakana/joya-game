@@ -1,18 +1,24 @@
 // 状態は不変。流れ: ready → charging(吹いている) → striking(自動連打) → cooldown → ready
 (function (root) {
   const TOTAL = 108
-  const SILENCE = 0.35 // 秒。これだけ息が途切れたら連打開始
+  const SILENCE = 0.28 // 秒。これだけ息が途切れたら連打開始
   const COOLDOWN = 1.5 // 鐘の余韻をマイクが拾わないように待つ
   const DEFAULT_REFERENCE = 0.25 // 試し吹きをしなかった時の「強い息」の音量
-  const FINAL_PAUSE = 1.4 // 108発目の前の溜め
+  const FINAL_PAUSE = 1 // 108発目の前の溜め
+
+  const MILESTONES = [10, 30, 50, 80] // 連打の節目。一瞬ためてから次へ進む
+  const MILESTONE_PAUSE = 0.14
 
   const createState = () => ({ phase: 'ready', power: 0, goal: TOTAL, queue: 0, struck: 0, cleared: 0, timer: 0, best: 0, blows: 0 })
 
-  // 強く吹き続けて約11秒で108。一息で届くかどうかが勝負
-  const chargeRate = (strength) => 3 + 7 * strength
+  // 強く吹き続けて約5秒で108。しっかり吹けば一息で全部飛ばせる
+  const chargeRate = (strength) => 8 + 16 * strength
 
-  // ゴーン…ゴーン…ガンガンガガガ、と加速する
-  const strikeInterval = (struck) => Math.max(0.045, 0.55 * Math.pow(0.86, struck))
+  // ゴーン、ガン、ガガガガ、と一気に加速する
+  const strikeInterval = (struck) => Math.max(0.026, 0.36 * Math.pow(0.78, struck))
+
+  // 節目なら1〜4、それ以外は0
+  const milestoneOf = (struck) => MILESTONES.indexOf(struck) + 1
 
   const isBlowing = (level, noiseFloor) => level > Math.min(0.15, Math.max(noiseFloor * 3, 0.03))
 
@@ -41,7 +47,8 @@
     const next = { ...state, queue, cleared, struck, power: queue }
     if (cleared >= TOTAL) return { ...next, phase: 'done', timer: 0 }
     if (queue === 0) return { ...next, phase: 'cooldown', timer: COOLDOWN }
-    return { ...next, timer: cleared === TOTAL - 1 ? FINAL_PAUSE : strikeInterval(struck) + late }
+    if (cleared === TOTAL - 1) return { ...next, timer: FINAL_PAUSE }
+    return { ...next, timer: strikeInterval(struck) + late + (milestoneOf(struck) ? MILESTONE_PAUSE : 0) }
   }
 
   // dt秒進める。strikes はこのフレームで鐘を撞く回数(0か1)
@@ -84,7 +91,7 @@
   const ranking = (scores) => scores.map((score, i) => ({ player: i + 1, score })).sort((a, b) => b.score - a.score || a.player - b.player)
 
   const api = {
-    DEFAULT_REFERENCE, strengthOf, referenceFrom, rankOf, parseWords, ranking, TOTAL, createState, step, isBlowing, isFull, isFinalPause, isPerfect, strikeInterval }
+    DEFAULT_REFERENCE, strengthOf, referenceFrom, rankOf, parseWords, ranking, TOTAL, createState, step, isBlowing, isFull, isFinalPause, isPerfect, strikeInterval, milestoneOf }
   if (typeof module !== 'undefined') module.exports = api
   else root.Logic = api
 })(this)
