@@ -3,7 +3,7 @@ const Stage = (() => {
   const canvas = document.getElementById('stage')
   const g = canvas.getContext('2d')
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)') // 揺れ・寄り・閃光を抑える設定
-  const FX = { swing: 0, phase: 0, strike: 1, shake: 0, wind: 0, flash: 0, dawn: 0, zoom: 1, dark: 0, heat: 0, punch: 0, slow: 0, rays: 0, fever: 0, tier: 0, rest: 0 }
+  const FX = { swing: 0, phase: 0, strike: 1, shake: 0, wind: 0, flash: 0, dawn: 0, zoom: 1, dark: 0, heat: 0, punch: 0, slow: 0, rays: 0, fever: 0, tier: 0, rest: 0, guide: 0, spin: 0, breath: 0 }
 
   let W = 0
   let H = 0
@@ -47,14 +47,12 @@ const Stage = (() => {
     return { x, y, homeX: x, homeY: y }
   }
 
-  // 入力した煩悩の先頭が親玉になる
-  function reset(customWords) {
-    const [bossWord = '煩悩の親玉', ...own] = customWords
-    const words = [...own, ...shuffle(BONNO_WORDS.filter((w) => !customWords.includes(w)))]
+  function reset() {
+    const words = shuffle(BONNO_WORDS)
     Spirits.clear()
     bonnos = Array.from({ length: Logic.TOTAL }, (_, i) => {
       const boss = i === Logic.TOTAL - 1
-      return { word: boss ? bossWord : words[i % words.length], boss, ...home(boss), vx: 0, vy: 0, phase: rand(0, 6.3), scale: rand(0.8, 1.15) }
+      return { word: boss ? '煩悩の親玉' : words[i % words.length], boss, ...home(boss), vx: 0, vy: 0, phase: rand(0, 6.3), scale: rand(0.8, 1.15) }
     })
     flying = []
     rings = []
@@ -160,7 +158,7 @@ const Stage = (() => {
     return { ...b, phase, vx, vy, x: clamp(b.x + vx * dt, margin, W - margin), y: clamp(b.y + vy * dt, 110, H - 140) }
   }
 
-  function updateFx(state, dt, charging) {
+  function updateFx(state, dt, charging, breath) {
     const power = state.phase === 'charging' ? state.power / Logic.TOTAL : 0
     const pause = Logic.isFinalPause(state)
     const heat = pause ? 1 : state.phase === 'striking' ? 0.35 + barrage(state) * 0.55 : Math.pow(power, 0.8)
@@ -181,6 +179,9 @@ const Stage = (() => {
       fever: towards(fx.fever, state.phase === 'striking' && !pause ? clamp((state.struck - 28) / 40, 0, 1) : 0, 5, dt),
       tier: fx.tier,
       rest: fx.rest + dt, // 最後の打撃からの秒数
+      guide: towards(fx.guide, breath !== null && ['ready', 'charging'].includes(state.phase) ? 1 : 0, 8, dt),
+      breath: towards(fx.breath, breath || 0, 10, dt),
+      spin: fx.spin + dt * (0.25 + fx.breath * 22),
     }
   }
 
@@ -198,9 +199,10 @@ const Stage = (() => {
     return [...particles, ...inhaled, ...trails, ...petals, ...poofs, ...fireworks]
   }
 
-  function update(realDt, t, state, charging) {
+  // breath: マイクに入っている音の大きさ 0〜1。遊んでいない時は null
+  function update(realDt, t, state, charging, breath) {
     const dt = realDt * (1 - fx.slow * 0.75) // 最後の1発は一瞬ゆっくりになる
-    fx = updateFx(state, realDt, charging)
+    fx = updateFx(state, realDt, charging, breath)
     chargeTier(state)
     const pause = Logic.isFinalPause(state)
     snow = Effects.stepSnow(snow, W, H, dt, t, fx.wind, pause ? 0.12 : 1)
@@ -281,6 +283,12 @@ const Stage = (() => {
     Scene.vignette(g, W, H, 0.85 * (1 - fx.dawn * 0.8))
     g.restore()
 
+    if (fx.guide > 0.02) {
+      g.save()
+      g.globalAlpha = fx.guide
+      Effects.pinwheel(g, W / 2, H * 0.66, unit * 0.075 * (1 + fx.breath * 0.35), fx.spin, state.phase === 'charging')
+      g.restore()
+    }
     const barraging = state.struck > 0 && ['striking', 'cooldown', 'done'].includes(state.phase)
     if (Theme.pop && barraging) drawCombo(t, state, unit)
     else if (power > 0 && state.phase !== 'done') {

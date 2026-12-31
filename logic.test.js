@@ -60,43 +60,13 @@ test('一息で108なら一息成仏。最後の1発の前に溜める', () => {
     if (L.isFinalPause(s)) paused += 0.02
   }
   assert.strictEqual(s.cleared, 108)
-  assert.ok(L.isPerfect(s))
   assert.ok(paused > 0.9)
-})
-
-test('二息なら一息成仏ではない', () => {
-  const first = run(run(L.createState(), 3, true).s, 10, false).s
-  const { s } = run(run(first, 30, true).s, 30, false)
-  assert.strictEqual(s.phase, 'done')
-  assert.ok(!L.isPerfect(s))
-})
-
-test('息の判定', () => {
-  assert.ok(L.isBlowing(0.2, 0.005))
-  assert.ok(!L.isBlowing(0.01, 0.005))
-})
-
-test('息の強さは本人の試し吹きを基準にする', () => {
-  const quiet = L.referenceFrom([0.02, 0.09, 0.1, 0.1, 0.1])
-  assert.ok(L.strengthOf(0.1, quiet) > 0.95)
-  assert.strictEqual(L.strengthOf(9, quiet), 1)
-  assert.strictEqual(L.referenceFrom([]), L.DEFAULT_REFERENCE)
 })
 
 test('称号', () => {
   assert.strictEqual(L.rankOf(0), '煩悩のかたまり')
   assert.strictEqual(L.rankOf(89), 'なかなかの高僧')
   assert.strictEqual(L.rankOf(108), '一息成仏')
-})
-
-test('入力した煩悩の整形', () => {
-  assert.deepStrictEqual(L.parseWords(' 夜食 \n\n二度寝、課金'), ['夜食', '二度寝', '課金'])
-  assert.strictEqual([...L.parseWords('あ'.repeat(50))[0]].length, 12)
-  assert.strictEqual(L.parseWords(Array(50).fill('x').join('\n')).length, 20)
-})
-
-test('順位は点数順、同点は先の人が上', () => {
-  assert.deepStrictEqual(L.ranking([30, 80, 80]).map((r) => r.player), [2, 3, 1])
 })
 
 test('用意した煩悩は重複なしで、親玉を除く107個', () => {
@@ -110,4 +80,51 @@ test('節目の一打の後だけ、一瞬ためる', () => {
   const hit = (struck) => L.step({ ...L.createState(), phase: 'striking', queue: 50, struck, cleared: struck, timer: 0 }, 0, { blowing: false, strength: 0 }).state
   assert.ok(hit(29).timer > L.strikeInterval(30) + 0.1)
   assert.ok(Math.abs(hit(30).timer - L.strikeInterval(31)) < 1e-9)
+})
+
+// levels: [音量, 秒] の並び。本物の息に近づけるため、音量を±30%揺らす
+const hear = (ear, levels, dt = 0.016) => levels.flatMap(([level, seconds]) => Array(Math.round(seconds / dt)).fill(level))
+  .reduce(({ ear: e, log }, level, i) => {
+    const next = L.listen(e, level * (1 + 0.3 * Math.sin(i * 1.7)), dt)
+    return { ear: next, log: [...log, next.blowing] }
+  }, { ear, log: [] })
+
+test('弱い息も拾い、0.2秒の途切れでは切れない', () => {
+  const { log } = hear(L.createEar(), [[0.002, 1], [0.022, 1], [0.004, 0.2], [0.022, 1], [0.002, 1]])
+  const from = log.indexOf(true)
+  assert.ok(from * 0.016 < 1.4)
+  const gaps = log.slice(from, Math.round(3.1 / 0.016)).filter((b) => !b).length * 0.016
+  assert.ok(gaps < 0.28)
+  assert.strictEqual(log.at(-1), false)
+})
+
+test('短い物音と一定の雑音は息とみなさない', () => {
+  assert.ok(!hear(L.createEar(), [[0.002, 1], [0.3, 0.12], [0.002, 1]]).log.includes(true))
+  assert.ok(!hear(L.createEar(), [[0.02, 10]]).log.includes(true))
+})
+
+test('うるさい場所でも、雑音より大きい息は拾う', () => {
+  assert.ok(hear(L.createEar(), [[0.02, 5], [0.12, 1]]).ear.blowing)
+})
+
+test('始めてすぐ吹いても、次の息は拾える', () => {
+  assert.ok(hear(L.createEar(), [[0.03, 3], [0.002, 1], [0.03, 0.6]]).ear.blowing)
+})
+
+test('前の回の余韻が消えるまでは始まらない', () => {
+  const ear = L.rearm(hear(L.createEar(), [[0.002, 1]]).ear)
+  assert.ok(!hear(ear, [[0.2, 0.3], [0.03, 0.2], [0.002, 1]]).log.includes(true))
+})
+
+test('強く吹くほど強さが上がる', () => {
+  const quiet = hear(L.createEar(), [[0.002, 1]]).ear
+  const weak = L.strengthOf(hear(quiet, [[0.02, 1]]).ear)
+  assert.ok(weak > 0.3 && weak < 0.7)
+  assert.ok(L.strengthOf(hear(quiet, [[0.2, 1]]).ear) > 0.8)
+})
+
+test('ごく短い息は数えず、やり直せる', () => {
+  const { s, strikes } = run(run(L.createState(), 0.2, true).s, 1, false)
+  assert.strictEqual(strikes, 0)
+  assert.strictEqual(s.phase, 'ready')
 })

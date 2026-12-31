@@ -3,13 +3,13 @@
   const TOTAL = 108
   const SILENCE = 0.28 // 秒。これだけ息が途切れたら連打開始
   const COOLDOWN = 1.5 // 鐘の余韻をマイクが拾わないように待つ
-  const DEFAULT_REFERENCE = 0.25 // 試し吹きをしなかった時の「強い息」の音量
+  const MIN_QUEUE = 5 // これより少なければ、咳や物音とみなしてやり直せる
   const FINAL_PAUSE = 1 // 108発目の前の溜め
 
   const MILESTONES = [10, 30, 50, 80] // 連打の節目。一瞬ためてから次へ進む
   const MILESTONE_PAUSE = 0.14
 
-  const createState = () => ({ phase: 'ready', power: 0, goal: TOTAL, queue: 0, struck: 0, cleared: 0, timer: 0, best: 0, blows: 0 })
+  const createState = () => ({ phase: 'ready', power: 0, goal: TOTAL, queue: 0, struck: 0, cleared: 0, timer: 0, best: 0 })
 
   // 強く吹き続けて約5秒で108。しっかり吹けば一息で全部飛ばせる
   const chargeRate = (strength) => 8 + 16 * strength
@@ -20,13 +20,9 @@
   // 節目なら1〜4、それ以外は0
   const milestoneOf = (struck) => MILESTONES.indexOf(struck) + 1
 
-  const isBlowing = (level, noiseFloor) => level > Math.min(0.15, Math.max(noiseFloor * 3, 0.03))
-
   const isFull = (state) => state.phase === 'charging' && state.power >= state.goal
 
   const isFinalPause = (state) => state.phase === 'striking' && state.cleared === TOTAL - 1
-
-  const isPerfect = (state) => state.phase === 'done' && state.blows === 1
 
   function charge(state, dt, strength) {
     const goal = TOTAL - state.cleared
@@ -35,8 +31,8 @@
 
   function release(state) {
     const queue = Math.floor(state.power)
-    if (queue < 1) return { ...state, phase: 'ready', power: 0, timer: 0 }
-    return { ...state, phase: 'striking', queue, power: queue, struck: 0, timer: 0, blows: state.blows + 1, best: Math.max(state.best, queue) }
+    if (queue < Math.min(MIN_QUEUE, state.goal)) return { ...state, phase: 'ready', power: 0, timer: 0 }
+    return { ...state, phase: 'striking', queue, power: queue, struck: 0, timer: 0, best: Math.max(state.best, queue) }
   }
 
   // late: 予定より遅れた秒数(負)。次の間隔から差し引き、低いfpsでも連打の速さを保つ
@@ -71,27 +67,44 @@
     return still(state)
   }
 
-  // 本人の「普通に強い息」を1とする。マイクや距離の差をならす
-  const strengthOf = (level, reference) => Math.min(1, Math.max(0, level / reference))
+  // ---- 耳: マイクの音量から息を聞き分ける。周りの雑音に合わせて、しきい値を動かし続ける
+  const ONSET = 0.15 // 秒。これだけ続いたら息とみなす(短い物音は無視)
+  const QUIET = 0.3 // 秒。始める前に必要な静けさ(ゲーム自身の音を息と間違えないため)
 
-  // 試し吹きの音量から基準を決める。大きい側から2割の値を使い、瞬間的な雑音を除く
-  function referenceFrom(levels) {
-    if (levels.length === 0) return DEFAULT_REFERENCE
-    const sorted = [...levels].sort((a, b) => b - a)
-    return Math.max(0.05, sorted[Math.floor(sorted.length * 0.2)])
+  const createEar = () => ({ level: 0, floor: 0.003, peak: 0, held: 0, quiet: 0, armed: false, blowing: false })
+
+  // 新しい挑戦の前に。覚えた雑音の大きさだけ引き継ぐ
+  const rearm = (ear) => ({ ...createEar(), floor: ear.floor })
+
+  // 吹き始めに必要な音量。吹いている間は、この半分まで弱まっても続いているとみなす
+  const startLevel = (ear) => Math.min(0.15, Math.max(0.01, ear.floor * 3))
+
+  const approach = (from, to, rate, dt) => from + (to - from) * (1 - Math.exp(-rate * dt))
+
+  // raw: 今の音量。floor は静かになればすぐ下がり、うるさくなればゆっくり上がる
+  function listen(ear, raw, dt) {
+    const level = approach(ear.level, raw, raw > ear.level ? 40 : 14, dt)
+    if (ear.blowing) {
+      return { ...ear, level, peak: approach(ear.peak, Math.max(ear.peak, level), 5, dt), blowing: level > startLevel(ear) / 2 }
+    }
+    const floor = approach(ear.floor, raw, raw < ear.floor ? 8 : ear.armed ? 0.1 : 0.3, dt)
+    const start = startLevel({ floor })
+    const quiet = raw < start * 0.8 ? ear.quiet + dt : 0
+    const armed = ear.armed || quiet >= QUIET
+    const held = armed && raw > start ? ear.held + dt : Math.max(0, ear.held - dt * 2)
+    const blowing = held >= ONSET
+    return { ...ear, level, floor, quiet, armed, held: blowing ? 0 : held, blowing }
   }
+
+  // 息の強さ 0〜1。マイクの感度の差をならすため、本人がこれまでに出した最大を基準にする
+  const strengthOf = (ear) => Math.min(1, ear.level / Math.max(startLevel(ear) * 4, ear.peak))
 
   const RANKS = [[108, '一息成仏'], [90, 'あと一歩で悟り'], [60, 'なかなかの高僧'], [30, '修行中'], [10, '煩悩まみれ'], [0, '煩悩のかたまり']]
   const rankOf = (count) => RANKS.find(([min]) => count >= min)[1]
 
-  // 1行に1つ。長すぎる語は切り、20個まで
-  const parseWords = (text) => text.split(/[\n、,]/).map((w) => [...w.trim()].slice(0, 12).join('')).filter(Boolean).slice(0, 20)
-
-  // 同点は先に出した人が上
-  const ranking = (scores) => scores.map((score, i) => ({ player: i + 1, score })).sort((a, b) => b.score - a.score || a.player - b.player)
-
   const api = {
-    DEFAULT_REFERENCE, strengthOf, referenceFrom, rankOf, parseWords, ranking, TOTAL, createState, step, isBlowing, isFull, isFinalPause, isPerfect, strikeInterval, milestoneOf }
+    TOTAL, createState, step, createEar, rearm, listen, startLevel, strengthOf, rankOf, isFull, isFinalPause, strikeInterval, milestoneOf,
+  }
   if (typeof module !== 'undefined') module.exports = api
   else root.Logic = api
 })(this)

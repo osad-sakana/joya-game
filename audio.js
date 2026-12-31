@@ -8,7 +8,7 @@ const Sound = (() => {
     [0.5, 0.5, 7], [1, 1, 6], [1.011, 0.8, 6], [1.19, 0.35, 3.5], [2.0, 0.45, 3], [2.013, 0.35, 3],
     [2.74, 0.35, 1.8], [3.76, 0.22, 1.1], [5.4, 0.16, 0.5], [6.9, 0.1, 0.3],
   ]
-  let ctx, dry, wet, noise, hiss, analyser, samples
+  let ctx, dry, wet, noise, hiss, analyser, samples, track
   let voices = []
 
   function createNoise(seconds, shape) {
@@ -71,6 +71,8 @@ const Sound = (() => {
     const gain = ctx.createGain()
     gain.gain.value = big ? 0.75 : 0.5 - heat * 0.2
     gain.connect(dry)
+    dry.gain.cancelScheduledValues(t)
+    dry.gain.setValueAtTime(1, t)
     openReverb()
     thud(big, heat)
     const oscs = PARTIALS.map(([ratio, amp, decay]) => {
@@ -175,6 +177,16 @@ const Sound = (() => {
     wet.gain.setTargetAtTime(0, ctx.currentTime + 0.3, 0.25)
   }
 
+  // 鳴っている音をすべて消す。次の一打で音量は戻る
+  function silence() {
+    if (!dry) return
+    hush()
+    ;[dry, wet].forEach(({ gain }) => {
+      gain.cancelScheduledValues(ctx.currentTime)
+      gain.setTargetAtTime(0, ctx.currentTime, 0.05)
+    })
+  }
+
   // 初日の出: 都節音階の琴ふうアルペジオ
   function sunrise(delay) {
     ;[293.7, 311.1, 392, 440, 466.2, 587.3, 622.3, 784, 880].forEach((freq, i) => note(freq, delay + i * 0.17, 0.16, 1.8))
@@ -189,11 +201,14 @@ const Sound = (() => {
     analyser.fftSize = 2048
     ctx.createMediaStreamSource(stream).connect(analyser)
     samples = new Float32Array(analyser.fftSize)
-    stream.getAudioTracks()[0].addEventListener('ended', () => {
+    track = stream.getAudioTracks()[0]
+    track.addEventListener('ended', () => {
       analyser = null
       onLost()
     })
   }
+
+  const settings = () => (track ? track.getSettings() : {})
 
   function level() {
     if (!analyser) return null
@@ -201,5 +216,5 @@ const Sound = (() => {
     return Math.sqrt(samples.reduce((s, v) => s + v * v, 0) / samples.length)
   }
 
-  return { init, bell, chime, milestone, blast, drop, fanfare, hush, sunrise, startMic, level }
+  return { init, bell, chime, milestone, blast, drop, fanfare, hush, silence, sunrise, startMic, settings, level }
 })()

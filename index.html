@@ -13,7 +13,6 @@
   #hud { position: fixed; top: 10px; width: 100%; text-align: center; pointer-events: none; letter-spacing: .12em; font-size: 15px; text-shadow: 0 0 8px #03061a, 0 2px 4px #03061a; }
   #count { font-size: 54px; line-height: 1; font-weight: bold; letter-spacing: 0; font-variant-numeric: tabular-nums; }
   #count, h1 { background: linear-gradient(#fffbe6 10%, #ffd873 50%, #d98f2b 90%); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 2px 5px rgba(3, 6, 26, .9)); }
-  #meter { width: min(300px, 70vw); height: 4px; border-radius: 2px; background: linear-gradient(90deg, #ffe08a, #ff7a3a) no-repeat left / calc(var(--level, 0) * 100%) 100%, rgba(255, 255, 255, .15); }
   button { font: bold 17px "Hiragino Mincho ProN", "Yu Mincho", serif; letter-spacing: .06em; padding: 13px 30px; border-radius: 6px; border: 1px solid #f0c86a; outline: 1px solid rgba(240, 200, 106, .35); outline-offset: 3px; background: linear-gradient(#9d2b34, #5f1220); color: #fff6dc; box-shadow: 0 6px 18px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .25); cursor: pointer; touch-action: none; transition: transform .12s, filter .12s; }
   button:hover { filter: brightness(1.18); }
   button:active { transform: translateY(2px) scale(.98); }
@@ -27,24 +26,25 @@
   .panel p { font-size: clamp(14px, 4vw, 17px); line-height: 1.8; }
   #end { background: radial-gradient(ellipse at center, rgba(40, 8, 22, .78) 0%, rgba(40, 8, 22, .45) 55%, rgba(40, 8, 22, .1) 100%); text-shadow: 0 2px 8px #2a0612; }
   h1 { font-size: clamp(32px, 8.5vw, 64px); line-height: 1.35; letter-spacing: .08em; }
-  label { font-size: 14px; }
-  textarea { display: block; width: min(340px, 80vw); margin-top: 8px; padding: 10px 14px; font: 16px "Hiragino Mincho ProN", "Yu Mincho", serif; color: #fff; background: rgba(10, 12, 40, .8); border: 1px solid #8f93c4; border-radius: 6px; resize: none; user-select: text; -webkit-user-select: text; }
   #end-text { font-size: 20px !important; font-weight: bold; }
-  #result { list-style: none; padding: 0; line-height: 1.9; }
+  #guide { position: fixed; bottom: calc(84px + env(safe-area-inset-bottom)); width: 100%; padding: 0 16px; text-align: center; font-size: clamp(17px, 4.8vw, 24px); font-weight: bold; pointer-events: none; text-shadow: 0 2px 4px #03061a, 0 0 8px #03061a; }
+  #guide small { display: none; margin-top: 6px; font-size: 14px; }
+  @media (pointer: coarse) { #guide small { display: block; } #guide small[hidden] { display: none; } }
+  #no-mic { position: fixed; bottom: calc(20px + env(safe-area-inset-bottom)); left: 50%; translate: -50% 0; white-space: nowrap; }
+  #mic-info { position: fixed; top: 70px; left: 8px; font: 12px/1.5 monospace; white-space: pre; text-shadow: 0 0 4px #000, 0 0 4px #000; pointer-events: none; }
   #status { min-height: 1.5em; font-weight: bold; color: #ffe08a; }
   .pop body { background: linear-gradient(#24106e, #5527b8 35%, #a845d6 70%, #e2e6ff 72%) fixed; }
-  .pop body, .pop button, .pop textarea { font-family: "Hiragino Maru Gothic ProN", "Arial Rounded MT Bold", sans-serif; }
-  .pop #hud, .pop .panel { font-weight: bold; text-shadow: 0 2px 0 #2a1458, 0 0 6px #2a1458; }
+  .pop body, .pop button { font-family: "Hiragino Maru Gothic ProN", "Arial Rounded MT Bold", sans-serif; }
+  .pop #hud, .pop #guide, .pop .panel { font-weight: bold; text-shadow: 0 2px 0 #2a1458, 0 0 6px #2a1458; }
   .pop #count, .pop h1 { background: none; color: #ffe14d; -webkit-text-stroke: .2em #2a1458; paint-order: stroke fill; filter: drop-shadow(0 5px 0 rgba(42, 20, 88, .55)); }
   .pop h1 { color: #fff; }
+  .pop #guide { -webkit-text-stroke: .3em #2a1458; paint-order: stroke fill; }
   .pop .panel { background: radial-gradient(ellipse at center, rgba(70, 25, 160, .72) 0%, rgba(90, 30, 175, .4) 45%, rgba(120, 40, 190, 0) 80%); }
   .pop #end { background: radial-gradient(ellipse at center, rgba(110, 50, 200, .6) 0%, rgba(150, 80, 220, .25) 45%, rgba(255, 255, 255, 0) 75%); }
   .pop button { border: 4px solid #2a1458; outline: none; border-radius: 999px; background: #ff5fa8; color: #fff; text-shadow: 0 2px 0 #2a1458; box-shadow: 0 6px 0 #2a1458, inset 0 4px 0 rgba(255, 255, 255, .4); }
   .pop button:active { transform: translateY(5px); box-shadow: 0 1px 0 #2a1458; }
   .pop button:focus-visible { outline: 4px solid #ffe14d; }
-  .pop #duel { background: #2fc0ea; }
   .pop button.sub, .pop #quit { background: #8d5cf0; border-color: #2a1458; opacity: 1; }
-  .pop textarea { color: #2a1458; background: #fff; border: 4px solid #2a1458; border-radius: 18px; }
   @keyframes appear { from { opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .panel { animation: none; } button { transition: none; } }
 </style>
@@ -55,23 +55,19 @@
 <button id="quit" aria-label="やめてタイトルへ" hidden>×</button>
 <div class="panel" id="title">
   <h1>煩悩ふきとばし<br>除夜の鐘</h1>
-  <p>息を吹きかけ、力を込める。<br>息が途切れた時、鐘が鳴る。</p>
-  <label>今年の煩悩（1行に1つ・保存されない）
-    <textarea id="words" rows="3" maxlength="300" placeholder="例：深夜のラーメン"></textarea>
-  </label>
-  <button id="solo">一人で挑む</button>
-  <button id="duel">一息勝負</button>
+  <p>一息で、いくつ鐘を打てるか。</p>
+  <button id="start">スタート</button>
   <p id="status" role="status"></p>
-  <div id="meter" hidden></div>
-  <button id="no-mic" class="sub" hidden>画面の長押しで遊ぶ</button>
 </div>
+<div id="guide" hidden><span id="guide-text"></span><small id="guide-phone">スマホは下の端に吹く</small></div>
 <div class="panel" id="end" hidden>
   <h1 id="end-title"></h1>
   <p id="end-text"></p>
-  <ul id="result"></ul>
-  <button id="again"></button>
+  <p id="result"></p>
+  <button id="again">もう一度</button>
   <button id="back" class="sub">タイトルへ</button>
 </div>
+<button id="no-mic" class="sub" hidden>画面の長押しで遊ぶ</button>
 <script src="logic.js"></script>
 <script src="words.js"></script>
 <script src="store.js"></script>

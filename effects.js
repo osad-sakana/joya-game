@@ -263,6 +263,40 @@ const Effects = (() => {
     g.restore()
   }
 
+  // 息の入り具合を見せる風車。hot: 息として認識している
+  function pinwheel(g, x, y, r, angle, hot) {
+    g.save()
+    g.translate(x, y)
+    g.lineJoin = 'round'
+    g.strokeStyle = Theme.ink
+    g.lineWidth = r * 0.3
+    g.beginPath()
+    g.moveTo(0, 0)
+    g.lineTo(0, r * 2.1)
+    g.stroke()
+    g.strokeStyle = '#ffffff'
+    g.lineWidth = r * 0.12
+    g.stroke()
+    g.rotate(angle)
+    g.strokeStyle = Theme.ink
+    ;['#ff5fa8', '#ffe14d', '#2fc0ea', '#7be06a'].forEach((color) => {
+      g.rotate(Math.PI / 2)
+      g.beginPath()
+      g.moveTo(0, 0)
+      g.quadraticCurveTo(r * 0.15, -r * 1.15, r * 0.95, -r * 0.75)
+      g.quadraticCurveTo(r * 0.75, -r * 0.1, 0, 0)
+      g.fillStyle = color
+      g.fill()
+      g.stroke()
+    })
+    g.beginPath()
+    g.arc(0, 0, r * 0.17, 0, Math.PI * 2)
+    g.fillStyle = hot ? '#ffe14d' : '#ffffff'
+    g.fill()
+    g.stroke()
+    g.restore()
+  }
+
   // colors と tilt は連打数の派手な表示に使う
   function number(g, x, y, value, size, hot, { colors, tilt = 0 } = {}) {
     g.save()
@@ -280,5 +314,5 @@ const Effects = (() => {
     g.restore()
   }
 
-  return { burst, collect, firework, inhale, roofSnow, petal, step, draw, createSnow, stepSnow, drawSnow, beads, beadPosition, ripple, wind, number }
+  return { pinwheel, burst, collect, firework, inhale, roofSnow, petal, step, draw, createSnow, stepSnow, drawSnow, beads, beadPosition, ripple, wind, number }
 })()
