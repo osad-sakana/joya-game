@@ -6,37 +6,38 @@
 <title>煩悩ふきとばし 除夜の鐘</title>
 <style>
   * { margin: 0; box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-  body { overflow: hidden; background: linear-gradient(#070b22, #1d2450); color: #fff; font-family: serif; touch-action: none; }
+  body { overflow: hidden; background: #070b22; color: #fff; font-family: serif; touch-action: none; }
   canvas { display: block; width: 100vw; height: 100dvh; }
-  #hud { position: fixed; top: 12px; width: 100%; text-align: center; pointer-events: none; }
-  #count { font-size: 56px; font-weight: bold; color: #ffd36b; }
-  #hint { font-size: 14px; min-height: 1.4em; padding: 0 12px; }
-  #bottom { position: fixed; bottom: 20px; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; }
-  button { font: bold 18px serif; padding: 14px 28px; border-radius: 40px; border: 2px solid #ffd36b; background: #2a1d4a; color: #fff; cursor: pointer; touch-action: none; }
-  .panel { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: rgba(5, 8, 25, .88); text-align: center; padding: 20px; }
+  #hud { position: fixed; top: 8px; width: 100%; text-align: center; pointer-events: none; text-shadow: 0 0 6px #070b22, 0 2px 4px #070b22; }
+  #count { font-size: 52px; line-height: 1; font-weight: bold; color: #ffd36b; }
+  #bottom { position: fixed; bottom: 16px; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  button { font: bold 17px serif; padding: 12px 26px; border-radius: 40px; border: 2px solid #ffd36b; background: #2a1d4a; color: #fff; cursor: pointer; touch-action: none; }
+  .panel { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: rgba(5, 8, 25, .72); text-align: center; padding: 20px; }
   .panel[hidden] { display: none; }
-  h1 { font-size: clamp(26px, 7vw, 48px); color: #ffd36b; }
+  #end { background: rgba(60, 15, 20, .45); text-shadow: 0 2px 8px #3a0c12; }
+  h1 { font-size: clamp(26px, 7vw, 52px); color: #ffd36b; }
 </style>
 </head>
 <body>
 <canvas id="stage"></canvas>
-<div id="hud"><div>残りの煩悩 <span id="count">108</span></div><div id="hint"></div></div>
-<div id="bottom"><meter id="meter" min="0" max="1" hidden></meter><button id="blow">マイクの代わり（長押し / Space）</button></div>
+<div id="hud"><div>残りの煩悩 <span id="count">108</span></div></div>
+<div id="bottom"><meter id="meter" min="0" max="1" hidden></meter><button id="blow">ふーーっ</button></div>
 <div class="panel" id="title">
   <h1>煩悩ふきとばし<br>除夜の鐘</h1>
-  <p>マイクに息を吹いてパワーを貯めろ。<br>息が途切れた瞬間、貯めた分だけ鐘を連打！<br>108の煩悩を吹き飛ばせ。</p>
+  <p>マイクに息を吹いてパワーを貯めろ。<br>息が途切れた瞬間、貯めた分だけ鐘を連打！<br>一息で108の煩悩を吹き飛ばせるか。</p>
   <button id="start-mic">マイクで始める（息で吹く）</button>
   <button id="start-key">マイクなしで始める</button>
   <p id="status"></p>
 </div>
 <div class="panel" id="end" hidden>
-  <h1>あけまして<br>おめでとうございます</h1>
-  <p>煩悩は全部なくなりました。よい2027年を。</p>
+  <h1 id="end-title"></h1>
+  <p id="end-text"></p>
   <p id="result"></p>
   <button id="again">もう一回（煩悩を取り戻す）</button>
 </div>
 <script src="logic.js"></script>
 <script src="audio.js"></script>
+<script src="scene.js"></script>
 <script src="main.js"></script>
 </body>
 </html>

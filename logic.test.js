@@ -17,12 +17,12 @@ test('吹いている間は貯まるだけで撞かない', () => {
   const { s, strikes } = run(L.createState(), 2, true)
   assert.strictEqual(s.phase, 'charging')
   assert.strictEqual(strikes, 0)
-  assert.ok(s.power > 30)
+  assert.ok(s.power > 12 && s.power < 14)
 })
 
 test('息が途切れたらパワーの分だけ撞く', () => {
-  const charged = run(L.createState(), 1, true).s
-  const { s, strikes } = run(charged, 8, false)
+  const charged = run(L.createState(), 2, true).s
+  const { s, strikes } = run(charged, 10, false)
   assert.strictEqual(strikes, Math.floor(charged.power))
   assert.strictEqual(s.cleared, strikes)
   assert.strictEqual(s.phase, 'ready')
@@ -34,15 +34,41 @@ test('一瞬の途切れでは撞かない', () => {
 })
 
 test('連打中の音は無視する', () => {
-  const striking = run(run(L.createState(), 1, true).s, 0.5, false).s
-  const { s } = run(striking, 0.5, true)
-  assert.notStrictEqual(s.phase, 'charging')
+  const striking = run(run(L.createState(), 2, true).s, 0.5, false).s
+  assert.strictEqual(striking.phase, 'striking')
+  assert.notStrictEqual(run(striking, 0.5, true).s.phase, 'charging')
 })
 
-test('108回ちょうどで終わる', () => {
-  const { s, strikes } = run(run(L.createState(), 10, true, 1).s, 20, false)
-  assert.strictEqual(strikes, 108)
+test('連打は加速し、下限で止まる', () => {
+  assert.ok(L.strikeInterval(1) > L.strikeInterval(5))
+  assert.strictEqual(L.strikeInterval(50), L.strikeInterval(100))
+})
+
+test('ゲージの基準は貯める時と連打時で同じ', () => {
+  const second = run(run(run(L.createState(), 3, true).s, 10, false).s, 30, true).s
+  assert.ok(L.isFull(second))
+  const striking = run(second, 0.36, false).s
+  assert.strictEqual(striking.phase, 'striking')
+  assert.strictEqual(striking.goal, second.goal)
+})
+
+test('一息で108なら一息成仏。最後の1発の前に溜める', () => {
+  let s = run(L.createState(), 11.5, true, 1).s
+  let paused = 0
+  for (let i = 0; i < 1500; i++) {
+    s = L.step(s, 0.02, { blowing: false, strength: 0 }).state
+    if (L.isFinalPause(s)) paused += 0.02
+  }
+  assert.strictEqual(s.cleared, 108)
+  assert.ok(L.isPerfect(s))
+  assert.ok(paused > 1.2)
+})
+
+test('二息なら一息成仏ではない', () => {
+  const first = run(run(L.createState(), 3, true).s, 10, false).s
+  const { s } = run(run(first, 30, true).s, 30, false)
   assert.strictEqual(s.phase, 'done')
+  assert.ok(!L.isPerfect(s))
 })
 
 test('息の判定', () => {

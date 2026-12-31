@@ -1,52 +1,117 @@
-// 鐘は非整数倍音の合成。マイクは音量(RMS)だけ返す。
+// 鐘・撞木・初日の出の音を合成する。マイクは音量(RMS)だけ返す。
+// 貯めている間は音を鳴らさない(スピーカーの音をマイクが息と誤認するため)。
 const Sound = (() => {
-  const MAX_VOICES = 6
-  let ctx, out, analyser, samples
+  const MAX_VOICES = 7
+  const REVERB_SECONDS = 3.5
+  // [周波数比, 音量, 減衰秒]。近い2音の差が「うなり」になる
+  const PARTIALS = [
+    [0.5, 0.5, 7], [1, 1, 6], [1.011, 0.8, 6], [1.19, 0.35, 3.5], [2.0, 0.45, 3], [2.013, 0.35, 3],
+    [2.74, 0.35, 1.8], [3.76, 0.22, 1.1], [5.4, 0.16, 0.5], [6.9, 0.1, 0.3],
+  ]
+  let ctx, dry, wet, noise, analyser, samples
   let voices = []
+
+  function createNoise(seconds, shape) {
+    const buffer = ctx.createBuffer(2, ctx.sampleRate * seconds, ctx.sampleRate)
+    ;[0, 1].forEach((ch) => buffer.copyToChannel(
+      Float32Array.from({ length: buffer.length }, (_, i) => (Math.random() * 2 - 1) * shape(i / buffer.length)), ch))
+    return buffer
+  }
 
   function init() {
     ctx = ctx || new (window.AudioContext || window.webkitAudioContext)()
     ctx.resume()
-    if (!out) {
-      out = ctx.createDynamicsCompressor()
-      out.connect(ctx.destination)
-    }
+    if (dry) return
+    const master = ctx.createDynamicsCompressor()
+    master.threshold.value = -18
+    const volume = ctx.createGain()
+    volume.gain.value = 0.8 // 連打のピークが1を超えて割れないように
+    master.connect(volume).connect(ctx.destination)
+    const reverb = ctx.createConvolver()
+    reverb.buffer = createNoise(REVERB_SECONDS, (u) => Math.pow(1 - u, 3))
+    noise = createNoise(0.2, (u) => Math.pow(1 - u, 4))
+    dry = ctx.createGain()
+    wet = ctx.createGain()
+    dry.connect(master)
+    dry.connect(reverb)
+    reverb.connect(wet).connect(master)
+  }
+
+  function openReverb() {
+    wet.gain.cancelScheduledValues(ctx.currentTime)
+    wet.gain.setTargetAtTime(0.35, ctx.currentTime, 0.02)
   }
 
   function fade(voice, seconds) {
-    voice.gain.gain.setTargetAtTime(0, ctx.currentTime, seconds / 4)
+    voice.gain.gain.setTargetAtTime(0, ctx.currentTime, seconds / 5)
     voice.oscs.forEach((o) => o.stop(ctx.currentTime + seconds))
   }
 
-  function bell(big = false) {
-    const t = ctx.currentTime
-    const base = big ? 65 : 98 + Math.random() * 3
+  // 撞木が当たる「ドッ」という木の音
+  function thud(big, heat) {
+    const src = ctx.createBufferSource()
+    const filter = ctx.createBiquadFilter()
     const gain = ctx.createGain()
-    gain.gain.value = 0.5
-    gain.connect(out)
-    const oscs = [[1, 1, 5], [1.012, 0.8, 5], [2.01, 0.5, 3], [2.74, 0.4, 2.2], [4.07, 0.25, 1.2], [5.43, 0.18, 0.6]].map(([ratio, amp, dur]) => {
+    src.buffer = noise
+    filter.type = 'lowpass'
+    filter.frequency.value = big ? 500 : 700 + heat * 900
+    gain.gain.value = big ? 1.4 : 0.8
+    src.connect(filter).connect(gain).connect(dry)
+    src.start()
+  }
+
+  // heat: 0〜1。連打が進むほど音程が上がり、余韻が短くなる
+  function bell(big = false, heat = 0) {
+    const t = ctx.currentTime
+    const base = big ? 62 : (92 + Math.random() * 2) * (1 + heat * 0.8)
+    const length = big ? 1.5 : 1 - heat * 0.6
+    const gain = ctx.createGain()
+    gain.gain.value = big ? 0.75 : 0.5 - heat * 0.2
+    gain.connect(dry)
+    openReverb()
+    thud(big, heat)
+    const oscs = PARTIALS.map(([ratio, amp, decay]) => {
       const osc = ctx.createOscillator()
       const env = ctx.createGain()
       osc.frequency.value = base * ratio
-      env.gain.setValueAtTime(amp * 0.45, t)
-      env.gain.exponentialRampToValueAtTime(0.001, t + dur * (big ? 1.6 : 1))
+      env.gain.setValueAtTime(0.0001, t)
+      env.gain.exponentialRampToValueAtTime(amp * 0.4, t + 0.006)
+      env.gain.exponentialRampToValueAtTime(0.0001, t + decay * length)
       osc.connect(env).connect(gain)
       osc.start(t)
-      osc.stop(t + dur * 1.6)
+      osc.stop(t + decay * length)
       return osc
     })
     voices = [...voices, { gain, oscs }]
     if (voices.length > MAX_VOICES) {
       const [old, ...rest] = voices
-      fade(old, 0.3)
+      fade(old, 0.25)
       voices = rest
     }
   }
 
-  // 次の息を聞く前に余韻を消す
+  // 次の息を聞く前に、余韻と残響を消す
   function hush() {
-    voices.forEach((v) => fade(v, 1.2))
+    voices.forEach((v) => fade(v, 1))
     voices = []
+    wet.gain.setTargetAtTime(0, ctx.currentTime + 0.3, 0.25)
+  }
+
+  // 初日の出: 都節音階の琴ふうアルペジオ
+  function sunrise(delay) {
+    ;[293.7, 311.1, 392, 440, 466.2, 587.3, 622.3, 784, 880].forEach((freq, i) => {
+      const t = ctx.currentTime + delay + i * 0.17
+      const osc = ctx.createOscillator()
+      const env = ctx.createGain()
+      osc.type = 'triangle'
+      osc.frequency.value = freq
+      env.gain.setValueAtTime(0.0001, t)
+      env.gain.exponentialRampToValueAtTime(0.16, t + 0.008)
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 1.8)
+      osc.connect(env).connect(dry)
+      osc.start(t)
+      osc.stop(t + 1.9)
+    })
   }
 
   async function startMic() {
@@ -67,5 +132,5 @@ const Sound = (() => {
     return Math.sqrt(samples.reduce((s, v) => s + v * v, 0) / samples.length)
   }
 
-  return { init, bell, hush, startMic, level }
+  return { init, bell, hush, sunrise, startMic, level }
 })()
