@@ -84,7 +84,7 @@ const Tower = (() => {
     c.restore()
     lotus(c, -r * 0.6, r * 1.6, r * 0.15, p)
     if (Theme.pop) {
-      popFace(c, r, p)
+      popTrim(c, r, p)
       return
     }
     // 彫り込んだ金文字
@@ -102,29 +102,11 @@ const Tower = (() => {
     c.stroke()
   }
 
-  // ポップ版: 太い輪郭と顔
-  function popFace(c, r, p) {
+  // ポップ版: 太い輪郭。顔は Pop.bellFace が毎フレーム描く
+  function popTrim(c, r, p) {
     c.font = `bold ${r * 0.25}px ${FONT}`
     c.fillStyle = p.text
     c.fillText('除夜', 0, r * 0.83)
-    ;[-1, 1].forEach((side) => {
-      c.fillStyle = Theme.ink
-      c.beginPath()
-      c.ellipse(side * r * 0.2, r * 1.08, r * 0.055, r * 0.08, 0, 0, TAU)
-      c.fill()
-      c.fillStyle = '#fff'
-      c.beginPath()
-      c.arc(side * r * 0.2 + r * 0.018, r * 1.05, r * 0.022, 0, TAU)
-      c.fill()
-      c.fillStyle = 'rgba(255,90,110,.6)'
-      c.beginPath()
-      c.ellipse(side * r * 0.35, r * 1.19, r * 0.075, r * 0.045, 0, 0, TAU)
-      c.fill()
-    })
-    c.fillStyle = Theme.ink
-    c.beginPath()
-    c.arc(0, r * 1.14, r * 0.085, 0, Math.PI)
-    c.fill()
     bellPath(c, r)
     outline(c, r)
   }
@@ -301,7 +283,8 @@ const Tower = (() => {
   const tower = (g, W, H) => g.drawImage(layers.tower, 0, 0, W, H)
 
   // heat: 0〜1。貯まるほど鐘が灼ける
-  function bell(g, W, H, t, angle, heat) {
+  // squash: 撞かれた瞬間のつぶれ具合 0〜1
+  function bell(g, W, H, t, angle, heat, mood, squash) {
     const { x, r, top, beam } = layout(W, H)
     const pivot = beam + r * 0.2
     if (heat > 0) {
@@ -320,11 +303,17 @@ const Tower = (() => {
     g.lineTo(0, top - pivot - r * 0.16)
     g.stroke()
     g.translate(0, top - pivot)
+    if (Theme.pop) {
+      const swell = mood === 'puff' ? heat * (0.07 + 0.015 * Math.sin(t * 24)) : 0
+      g.scale(1 + swell - squash * 0.16, 1 + swell * 0.4 + squash * 0.09)
+    }
     g.drawImage(layers.cold, -r * 1.3, -r * 0.3, r * 2.6, r * 2.6)
     if (heat > 0) {
       g.globalAlpha = Math.min(1, heat * (0.92 + 0.08 * Math.sin(t * 13)))
       g.drawImage(layers.hot, -r * 1.3, -r * 0.3, r * 2.6, r * 2.6)
+      g.globalAlpha = 1
     }
+    if (Theme.pop) Pop.bellFace(g, r, mood, t, heat)
     g.restore()
   }
 

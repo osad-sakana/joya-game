@@ -49,6 +49,21 @@ const Effects = (() => {
       return { kind: 'glow', color, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, gravity, size: size * rand(0.5, 1.3), life: life * rand(0.6, 1.2), age: 0 }
     })
 
+  // クリアを祝う花火。円形に開く
+  function firework(W, H) {
+    const { unit } = layout(W, H)
+    const x = rand(W * 0.08, W * 0.92)
+    const y = rand(H * 0.08, H * 0.4)
+    const names = Object.keys(COLORS)
+    const color = names[Math.floor(rand(0, names.length))]
+    const speed = unit * rand(0.28, 0.45)
+    return Array.from({ length: 26 }, (_, i) => {
+      const inner = i % 2 ? 0.55 : 1
+      const a = (i / 26) * TAU
+      return { kind: 'glow', color, x, y, vx: Math.cos(a) * speed * inner, vy: Math.sin(a) * speed * inner, gravity: unit * 0.18, size: unit * 0.014, life: 1.2, age: 0 }
+    })
+  }
+
   // 息が鐘へ吸い込まれる
   function inhale(W, H, power) {
     const { x, y, unit } = layout(W, H)
@@ -253,5 +268,5 @@ const Effects = (() => {
     g.restore()
   }
 
-  return { burst, inhale, roofSnow, petal, step, draw, createSnow, stepSnow, drawSnow, beads, beadPosition, ripple, wind, number }
+  return { burst, firework, inhale, roofSnow, petal, step, draw, createSnow, stepSnow, drawSnow, beads, beadPosition, ripple, wind, number }
 })()

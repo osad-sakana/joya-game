@@ -36,31 +36,11 @@ const Spirits = (() => {
     c.beginPath()
     c.ellipse(-w * 0.62, -h * 0.6, size * 0.28, size * 0.12, -0.4, 0, TAU)
     c.fill()
-    ;[-1, 1].forEach((side) => popEye(c, side * size * 0.42, -h * 0.45, size * 0.27, gold))
     c.font = `bold ${size}px ${FONT}`
     c.lineWidth = size * 0.24
     c.strokeText(word, 0, h * 0.36)
     c.fillStyle = '#fff'
     c.fillText(word, 0, h * 0.36)
-  }
-
-  function popEye(c, x, y, s, happy) {
-    c.beginPath()
-    if (happy) {
-      c.lineWidth = s * 0.45
-      c.arc(x, y + s * 0.3, s * 0.7, Math.PI, TAU)
-      c.stroke()
-      return
-    }
-    c.fillStyle = '#fff'
-    c.arc(x, y, s, 0, TAU)
-    c.fill()
-    c.lineWidth = s * 0.3
-    c.stroke()
-    c.fillStyle = Theme.ink
-    c.beginPath()
-    c.arc(x, y + s * 0.15, s * 0.5, 0, TAU)
-    c.fill()
   }
 
   // 炎のように上が揺らめく輪郭
@@ -135,7 +115,7 @@ const Spirits = (() => {
     const image = createLayer(halfW * 2, halfH * 2, (c) => (Theme.pop
       ? paintPop(c, b.word, size, w, h, gold, b.boss)
       : paint(c, b.word, size, w, h, gold ? GOLD : b.boss ? BOSS : SMALL, b.boss)), halfW, halfH)
-    const made = { image, halfW, halfH }
+    const made = { image, halfW, halfH, size, eyeY: -h * 0.45 }
     cache = new Map([...cache, [key, made]])
     return made
   }
@@ -148,14 +128,24 @@ const Spirits = (() => {
     g.drawImage(s.image, -s.halfW, -s.halfH, s.halfW * 2, s.halfH * 2)
   }
 
-  function drifting(g, W, H, b, t) {
-    const { unit } = layout(W, H)
+  // 普段は鐘を見ながらまばたきし、息や連打が始まると怯える
+  function eyeMood(b, t, bellX, scared) {
+    if (scared) return 'scared'
+    if ((t + b.phase) % 3.7 < 0.12) return 'blink'
+    if (b.boss) return 'angry'
+    return b.x < bellX ? 'right' : 'left'
+  }
+
+  function drifting(g, W, H, b, t, scared) {
+    const { unit, x: bellX } = layout(W, H)
     g.save()
     g.translate(b.x, b.y)
     g.rotate(Math.sin(b.phase * 1.4) * 0.07)
     const breathe = 1 + Math.sin(t * 3 + b.phase * 5) * 0.035
     g.scale(1 / breathe, breathe)
-    stamp(g, sprite(b, unit, false), b.boss ? 1 : 0.92)
+    const s = sprite(b, unit, false)
+    stamp(g, s, b.boss || Theme.pop ? 1 : 0.92)
+    if (Theme.pop) Pop.eyes(g, s.eyeY, s.size, eyeMood(b, t, bellX, scared))
     g.restore()
   }
 
@@ -170,7 +160,12 @@ const Spirits = (() => {
     const scale = 1 + b.age * 0.5
     g.scale(scale, scale)
     stamp(g, sprite(b, unit, false), (1 - turn) * fade)
-    stamp(g, sprite(b, unit, true), turn * fade)
+    const gold = sprite(b, unit, true)
+    stamp(g, gold, turn * fade)
+    if (Theme.pop) {
+      g.globalAlpha = fade
+      Pop.eyes(g, gold.eyeY, gold.size, turn < 1 ? 'scared' : 'happy')
+    }
     g.restore()
   }
 

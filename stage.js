@@ -3,7 +3,7 @@ const Stage = (() => {
   const canvas = document.getElementById('stage')
   const g = canvas.getContext('2d')
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)') // 揺れ・寄り・閃光を抑える設定
-  const FX = { swing: 0, phase: 0, strike: 1, shake: 0, wind: 0, flash: 0, dawn: 0, zoom: 1, dark: 0, heat: 0, punch: 0, slow: 0 }
+  const FX = { swing: 0, phase: 0, strike: 1, shake: 0, wind: 0, flash: 0, dawn: 0, zoom: 1, dark: 0, heat: 0, punch: 0, slow: 0, rays: 0 }
 
   let W = 0
   let H = 0
@@ -110,7 +110,7 @@ const Stage = (() => {
   function drift(b, dt, wind) {
     const phase = b.phase + dt
     const drag = Math.pow(0.12, dt)
-    const margin = b.boss ? Scene.layout(W, H).unit * 0.28 : 24
+    const margin = b.boss ? Scene.layout(W, H).unit * 0.34 : 24
     const vx = b.vx * drag + ((b.homeX - b.x) * 1.5 + Math.cos(phase * 1.3) * 30 + Math.sin(phase * 14) * wind) * dt
     const vy = b.vy * drag + ((b.homeY - b.y) * 1.5 + Math.sin(phase * 1.7) * 30 + Math.cos(phase * 17) * wind) * dt
     return { ...b, phase, vx, vy, x: clamp(b.x + vx * dt, margin, W - margin), y: clamp(b.y + vy * dt, 110, H - 140) }
@@ -133,6 +133,7 @@ const Stage = (() => {
       heat: towards(fx.heat, heat, 7, dt),
       punch: fx.punch * Math.pow(0.004, dt),
       slow: Math.max(0, fx.slow - dt * 1.4),
+      rays: towards(fx.rays, state.phase === 'striking' && !pause ? barrage(state) : 0, 8, dt),
     }
   }
 
@@ -144,7 +145,10 @@ const Stage = (() => {
     const trails = flying.filter((s) => s.age > 0.12 && chance(s.boss ? 90 : 26))
       .flatMap((s) => Effects.burst(s.x + rand(-1, 1) * unit * (s.boss ? 0.15 : 0.03), s.y, 1, { speed: unit * 0.12, size: unit * 0.011, life: 0.8 }))
     const petals = state.phase === 'done' && fx.dawn > 0.25 && chance(22) ? [Effects.petal(W)] : []
-    return [...particles, ...inhaled, ...trails, ...petals]
+    const vanished = Theme.pop ? flying.filter((s) => s.age + dt >= s.life) : []
+    const poofs = vanished.flatMap((s) => Effects.burst(s.x, s.y, s.boss ? 40 : 5, { color: s.boss ? 'gold' : 'white', speed: unit * (s.boss ? 0.8 : 0.3), size: unit * 0.014, life: 0.6 }))
+    const fireworks = Theme.pop && state.phase === 'done' && fx.dawn > 0.2 && chance(1.6) ? Effects.firework(W, H) : []
+    return [...particles, ...inhaled, ...trails, ...petals, ...poofs, ...fireworks]
   }
 
   function update(realDt, t, state, charging) {
@@ -172,7 +176,16 @@ const Stage = (() => {
     g.translate(-x, -y)
   }
 
+  // 鐘の表情
+  function bellMood(state) {
+    if (state.phase === 'done') return 'happy'
+    if (Logic.isFinalPause(state)) return 'brace'
+    if (state.phase === 'striking') return 'hit'
+    return state.phase === 'charging' ? 'puff' : 'idle'
+  }
+
   function draw(t, state) {
+    const mood = bellMood(state)
     const { unit } = Scene.layout(W, H)
     const power = Math.floor(state.power)
     const charge = state.phase === 'charging' ? state.power / Logic.TOTAL : 0
@@ -180,17 +193,22 @@ const Stage = (() => {
     g.save()
     camera(state)
     Scene.background(g, W, H, t, fx.dawn)
-    bonnos.filter((b) => !b.boss).forEach((b) => Spirits.drifting(g, W, H, b, t))
+    if (Theme.pop) {
+      Pop.sky(g, W, H, t, fx.dawn)
+      if (fx.rays > 0.02 && !calm.matches) Pop.rays(g, W, H, t, fx.rays)
+    }
+    bonnos.filter((b) => !b.boss).forEach((b) => Spirits.drifting(g, W, H, b, t, charge > 0.25 || mood === 'hit'))
     if (fx.dark > 0.01) {
-      g.fillStyle = `rgba(3,3,18,${fx.dark})`
+      g.fillStyle = `rgba(${Theme.pick('3,3,18', '38,8,92')},${fx.dark})`
       g.fillRect(-60, -60, W + 120, H + 120)
     }
-    bonnos.filter((b) => b.boss).forEach((b) => Spirits.drifting(g, W, H, b, t)) // 親玉は暗転の中でも見せる
+    bonnos.filter((b) => b.boss).forEach((b) => Spirits.drifting(g, W, H, b, t, charge > 0.85 || mood === 'brace')) // 親玉は暗転の中でも見せる
     Tower.tower(g, W, H)
-    Tower.bell(g, W, H, t, -Math.sin(fx.phase) * fx.swing * 0.1, fx.heat < 0.01 ? 0 : fx.heat)
+    Tower.bell(g, W, H, t, -Math.sin(fx.phase) * fx.swing * 0.1, fx.heat < 0.01 ? 0 : fx.heat, mood, 1 - fx.strike)
     const windup = Logic.isFinalPause(state) ? 0.9 : charge * 1.1 + (charge ? Math.sin(t * 40) * 0.03 : 0)
     Tower.hammer(g, W, H, Math.sin(fx.strike * Math.PI / 2) + windup * fx.strike)
     if (state.phase !== 'done') Effects.beads(g, W, H, t, { total: Logic.TOTAL, cleared: state.cleared, lit: power, full })
+    if (Theme.pop) Pop.snowmen(g, W, H, t, mood === 'happy' ? Math.abs(Math.sin(t * 5)) : Math.sin(fx.strike * Math.PI), mood)
     rings.filter((s) => s.age > 0).forEach((s) => Effects.ripple(g, s, unit))
     flying.forEach((s) => Spirits.ascending(g, W, H, s))
     Effects.drawSnow(g, snow)

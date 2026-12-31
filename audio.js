@@ -90,6 +90,35 @@ const Sound = (() => {
     }
   }
 
+  // ポップ版: 連打に合わせて音階を上り下りする高い音。step は何打目か
+  function chime(step) {
+    const SCALE = [0, 2, 4, 7, 9]
+    const RANGE = 15
+    const lap = step % (RANGE * 2)
+    const degree = lap < RANGE ? lap : RANGE * 2 - lap
+    note(523.25 * 2 ** (Math.floor(degree / 5) + SCALE[degree % 5] / 12), 0, 0.1, 0.45)
+  }
+
+  // クリア: 明るい和音の駆け上がり
+  function fanfare(delay) {
+    ;[523.25, 659.25, 783.99, 1046.5, 1318.5, 1568, 2093].forEach((freq, i) => note(freq, delay + i * 0.09, 0.14, 0.7))
+    ;[523.25, 659.25, 783.99, 1046.5].forEach((freq) => note(freq, delay + 0.8, 0.12, 2.2))
+  }
+
+  function note(freq, delay, volume, decay) {
+    const t = ctx.currentTime + delay
+    const osc = ctx.createOscillator()
+    const env = ctx.createGain()
+    osc.type = 'triangle'
+    osc.frequency.value = freq
+    env.gain.setValueAtTime(0.0001, t)
+    env.gain.exponentialRampToValueAtTime(volume, t + 0.006)
+    env.gain.exponentialRampToValueAtTime(0.0001, t + decay)
+    osc.connect(env).connect(dry)
+    osc.start(t)
+    osc.stop(t + decay)
+  }
+
   // 次の息を聞く前に、余韻と残響を消す
   function hush() {
     voices.forEach((v) => fade(v, 1))
@@ -99,19 +128,7 @@ const Sound = (() => {
 
   // 初日の出: 都節音階の琴ふうアルペジオ
   function sunrise(delay) {
-    ;[293.7, 311.1, 392, 440, 466.2, 587.3, 622.3, 784, 880].forEach((freq, i) => {
-      const t = ctx.currentTime + delay + i * 0.17
-      const osc = ctx.createOscillator()
-      const env = ctx.createGain()
-      osc.type = 'triangle'
-      osc.frequency.value = freq
-      env.gain.setValueAtTime(0.0001, t)
-      env.gain.exponentialRampToValueAtTime(0.16, t + 0.008)
-      env.gain.exponentialRampToValueAtTime(0.0001, t + 1.8)
-      osc.connect(env).connect(dry)
-      osc.start(t)
-      osc.stop(t + 1.9)
-    })
+    ;[293.7, 311.1, 392, 440, 466.2, 587.3, 622.3, 784, 880].forEach((freq, i) => note(freq, delay + i * 0.17, 0.16, 1.8))
   }
 
   async function startMic(onLost) {
@@ -135,5 +152,5 @@ const Sound = (() => {
     return Math.sqrt(samples.reduce((s, v) => s + v * v, 0) / samples.length)
   }
 
-  return { init, bell, hush, sunrise, startMic, level }
+  return { init, bell, chime, fanfare, hush, sunrise, startMic, level }
 })()

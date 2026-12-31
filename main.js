@@ -20,7 +20,7 @@ function finish() {
   holding = false
   $('quit').hidden = true
   const cleared = state.phase === 'done'
-  if (cleared) Sound.sunrise(1.8)
+  if (cleared) (Theme.pop ? Sound.fanfare : Sound.sunrise)(1.8)
   if (mode === 'duel') scores = [...scores, state.best]
   setTimeout(mode === 'duel' ? showDuel : showSolo, cleared ? 4200 : 1500)
 }
@@ -64,6 +64,7 @@ function updateRules(dt, level) {
   state = result.state
   if (result.strikes) {
     Sound.bell(state.phase === 'done', Math.min(1, state.struck / 30))
+    if (Theme.pop && state.phase !== 'done') Sound.chime(state.struck - 1)
     Stage.strike(state)
   }
   if (before !== 'cooldown' && state.phase === 'cooldown') Sound.hush()
