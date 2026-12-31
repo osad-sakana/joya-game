@@ -16,6 +16,11 @@ let fx = FX
 let holding = false
 let playing = false
 let noiseFloor = 0.01
+let reference = Logic.DEFAULT_REFERENCE
+let mode = 'solo' // solo: 108まで吹く / duel: 1人1息で交代
+let scores = []
+let useMic = true
+let customWords = []
 let last = 0
 let W = 0
 let H = 0
@@ -39,10 +44,12 @@ const home = (boss) => {
   return { x, y, homeX: x, homeY: y }
 }
 
+// 入力した煩悩の先頭が親玉になる
 const createBonnos = () => Array.from({ length: Logic.TOTAL }, (_, i) => {
   const boss = i === Logic.TOTAL - 1
+  const words = [...customWords, ...WORDS]
   return {
-    word: boss ? '煩悩の親玉' : WORDS[i % WORDS.length], boss,
+    word: boss ? customWords[0] || '煩悩の親玉' : words[i % words.length], boss,
     ...home(boss), vx: 0, vy: 0, phase: rand(0, 6.3), scale: rand(0.8, 1.15),
   }
 })
@@ -78,27 +85,56 @@ function ring() {
 
 function finish() {
   playing = false
+  holding = false
   $('bottom').style.visibility = 'hidden'
-  Sound.sunrise(1.8)
-  const perfect = Logic.isPerfect(state)
-  setTimeout(() => {
-    $('end-title').textContent = perfect ? '一息成仏！！' : 'あけましておめでとうございます'
-    $('end-text').textContent = perfect ? '一息で108の煩悩を吹き飛ばした。よい2027年を。' : '煩悩は全部なくなった。次は一息で108を狙え。'
-    $('result').textContent = `${state.blows}息で達成 / 一息の最高 ${state.best}連打`
-    $('end').hidden = false
-  }, 4200)
+  const cleared = state.phase === 'done'
+  if (cleared) Sound.sunrise(1.8)
+  if (mode === 'duel') scores = [...scores, state.best]
+  setTimeout(mode === 'duel' ? showDuel : showSolo, cleared ? 4200 : 1500)
+}
+
+function showSolo() {
+  const previous = Store.best()
+  const improved = state.best > previous
+  if (improved) Store.saveBest(state.best)
+  showEnd({
+    title: Logic.isPerfect(state) ? '一息成仏！！' : '謹賀新年',
+    lead: `一息の最高 ${state.best}連打「${Logic.rankOf(state.best)}」`,
+    lines: [
+      `${state.blows}息で108の煩悩を吹き飛ばした`,
+      improved && previous ? `自己ベスト更新！ ${previous} → ${state.best}` : `自己ベスト ${Math.max(previous, state.best)}連打`,
+    ],
+    next: 'もう一回（煩悩を取り戻す）',
+  })
+}
+
+function showDuel() {
+  showEnd({
+    title: `${state.best}連打！`,
+    lead: `${scores.length}人目「${Logic.rankOf(state.best)}」`,
+    lines: Logic.ranking(scores).slice(0, 8).map((r, i) => `${i + 1}位　${r.player}人目　${r.score}連打`),
+    next: `${scores.length + 1}人目に交代`,
+  })
+}
+
+function showEnd({ title, lead, lines, next }) {
+  $('end-title').textContent = title
+  $('end-text').textContent = lead
+  $('result').replaceChildren(...lines.map((line) => Object.assign(document.createElement('li'), { textContent: line })))
+  $('again').textContent = next
+  $('end').hidden = false
 }
 
 function updateRules(dt, level) {
   const blowing = playing && (holding || (level !== null && Logic.isBlowing(level, noiseFloor)))
   if (!playing) return false
-  const strength = holding ? HOLD_STRENGTH : Math.min(1, (level || 0) / 0.25)
+  const strength = holding ? HOLD_STRENGTH : Logic.strengthOf(level || 0, reference)
   const before = state.phase
   const result = Logic.step(state, dt, { blowing, strength })
   state = result.state
   if (result.strikes) ring()
   if (before !== 'cooldown' && state.phase === 'cooldown') Sound.hush()
-  if (state.phase === 'done') finish()
+  if (state.phase === 'done' || (mode === 'duel' && state.phase === 'cooldown')) finish()
   return blowing && state.phase === 'charging'
 }
 
@@ -113,7 +149,7 @@ function drift(b, dt, charging) {
 }
 
 function update(dt) {
-  const level = Sound.level()
+  const level = useMic ? Sound.level() : null
   if (level !== null) $('meter').value = Math.min(1, level * 4)
   const charging = updateRules(dt, level)
   fx = {
@@ -134,7 +170,7 @@ function update(dt) {
 
 function drawBonno(b, alpha) {
   const { unit } = Scene.layout(W, H)
-  const size = b.boss ? unit * 0.075 : Math.max(11, unit * 0.026) * b.scale
+  const size = b.boss ? Math.min(unit * 0.09, (unit * 0.4) / [...b.word].length) : Math.max(11, unit * 0.026) * b.scale
   g.save()
   g.globalAlpha = alpha
   g.translate(b.x, b.y)
@@ -231,24 +267,61 @@ async function calibrate() {
   return samples.sort((a, b) => a - b)[8]
 }
 
-async function start(useMic) {
-  Sound.init()
-  if (useMic) {
-    $('status').textContent = 'マイクを接続中…許可してください'
-    try {
-      const label = await Sound.startMic()
-      $('status').textContent = `マイク認識OK（${label}）。静かにしてね…`
-      $('meter').hidden = false
-      noiseFloor = await calibrate()
-    } catch (error) {
-      console.error('mic failed:', error)
-      $('status').textContent = `マイクが使えません（${error.name}）。Chromeで開き、ブラウザとmacOSのマイク許可を確認してください`
-      return
-    }
+// 試し吹き。1秒ぶんの息を集めて本人の基準にする。8秒吹かなければ既定値
+async function measureBreath() {
+  const levels = []
+  for (let i = 0; i < 200 && levels.length < 25; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 40))
+    const level = Sound.level()
+    if (Logic.isBlowing(level, noiseFloor)) levels.push(level)
   }
+  return Logic.referenceFrom(levels)
+}
+
+async function setupMic() {
+  $('status').textContent = 'マイクを許可してください'
+  await Sound.startMic()
+  $('meter').hidden = false
+  $('status').textContent = '周りの音を測っています。静かに……'
+  noiseFloor = await calibrate()
+  $('status').textContent = '試しに一度、強く「ふーっ」と吹いてください'
+  reference = await measureBreath()
+  $('status').textContent = 'OK！ 息を吸って……'
+  await new Promise((resolve) => setTimeout(resolve, 1500))
+}
+
+async function start(nextMode) {
+  useMic = !$('no-mic').checked
+  Sound.init()
+  setBusy(true)
+  try {
+    if (useMic && Sound.level() === null) await setupMic()
+  } catch (error) {
+    console.error('mic failed:', error)
+    $('status').textContent = `マイクが使えません（${error.name}）。Chromeで開いて許可するか、「マイクなし」で遊べます`
+    return
+  } finally {
+    setBusy(false)
+  }
+  mode = nextMode
+  scores = []
+  Store.saveWords($('words').value)
+  customWords = Logic.parseWords($('words').value)
+  $('status').textContent = ''
   $('blow').hidden = useMic
+  $('meter').hidden = !useMic
   $('title').hidden = true
   reset()
+}
+
+const setBusy = (busy) => ['solo', 'duel'].forEach((id) => { $(id).disabled = busy })
+
+function backToTitle() {
+  $('end').hidden = true
+  $('title').hidden = false
+  $('blow').hidden = true
+  state = Logic.createState()
+  bonnos = createBonnos()
 }
 
 function reset() {
@@ -262,8 +335,9 @@ function reset() {
   $('end').hidden = true
 }
 
-$('start-mic').addEventListener('click', () => start(true))
-$('start-key').addEventListener('click', () => start(false))
+$('solo').addEventListener('click', () => start('solo'))
+$('duel').addEventListener('click', () => start('duel'))
+$('back').addEventListener('click', backToTitle)
 $('again').addEventListener('click', (e) => { e.currentTarget.blur(); reset() })
 $('blow').addEventListener('pointerdown', () => { holding = true })
 ;['pointerup', 'pointercancel', 'blur'].forEach((n) => window.addEventListener(n, () => { holding = false }))
@@ -271,5 +345,7 @@ window.addEventListener('keydown', (e) => { if (playing && e.code === 'Space') {
 window.addEventListener('keyup', (e) => { if (e.code === 'Space') holding = false })
 window.addEventListener('resize', resize)
 resize()
+$('words').value = Store.words()
+customWords = Logic.parseWords($('words').value)
 bonnos = createBonnos()
 requestAnimationFrame(frame)

@@ -3,6 +3,7 @@
   const TOTAL = 108
   const SILENCE = 0.35 // 秒。これだけ息が途切れたら連打開始
   const COOLDOWN = 1.5 // 鐘の余韻をマイクが拾わないように待つ
+  const DEFAULT_REFERENCE = 0.25 // 試し吹きをしなかった時の「強い息」の音量
   const FINAL_PAUSE = 1.4 // 108発目の前の溜め
 
   const createState = () => ({ phase: 'ready', power: 0, goal: TOTAL, queue: 0, struck: 0, cleared: 0, timer: 0, best: 0, blows: 0 })
@@ -63,7 +64,27 @@
     return still(state)
   }
 
-  const api = { TOTAL, createState, step, isBlowing, isFull, isFinalPause, isPerfect, strikeInterval }
+  // 本人の「普通に強い息」を1とする。マイクや距離の差をならす
+  const strengthOf = (level, reference) => Math.min(1, Math.max(0, level / reference))
+
+  // 試し吹きの音量から基準を決める。大きい側から2割の値を使い、瞬間的な雑音を除く
+  function referenceFrom(levels) {
+    if (levels.length === 0) return DEFAULT_REFERENCE
+    const sorted = [...levels].sort((a, b) => b - a)
+    return Math.max(0.05, sorted[Math.floor(sorted.length * 0.2)])
+  }
+
+  const RANKS = [[108, '一息成仏'], [90, 'あと一歩で悟り'], [60, 'なかなかの高僧'], [30, '修行中'], [10, '煩悩まみれ'], [0, '煩悩のかたまり']]
+  const rankOf = (count) => RANKS.find(([min]) => count >= min)[1]
+
+  // 1行に1つ。長すぎる語は切り、20個まで
+  const parseWords = (text) => text.split(/[\n、,]/).map((w) => [...w.trim()].slice(0, 12).join('')).filter(Boolean).slice(0, 20)
+
+  // 同点は先に出した人が上
+  const ranking = (scores) => scores.map((score, i) => ({ player: i + 1, score })).sort((a, b) => b.score - a.score || a.player - b.player)
+
+  const api = {
+    DEFAULT_REFERENCE, strengthOf, referenceFrom, rankOf, parseWords, ranking, TOTAL, createState, step, isBlowing, isFull, isFinalPause, isPerfect, strikeInterval }
   if (typeof module !== 'undefined') module.exports = api
   else root.Logic = api
 })(this)

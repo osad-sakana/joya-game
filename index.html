@@ -13,29 +13,47 @@
   #bottom { position: fixed; bottom: 16px; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; }
   button { font: bold 17px serif; padding: 12px 26px; border-radius: 40px; border: 2px solid #ffd36b; background: #2a1d4a; color: #fff; cursor: pointer; touch-action: none; }
   .panel { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: rgba(5, 8, 25, .72); text-align: center; padding: 20px; }
+  .panel { overflow-y: auto; touch-action: pan-y; }
+  .panel p { font-size: clamp(14px, 4vw, 17px); }
+  #title > :first-child, #end > :first-child { margin-top: auto; }
+  #title > :last-child, #end > :last-child { margin-bottom: auto; }
+  #title { justify-content: flex-start; }
+  label { font-size: 14px; }
+  textarea { display: block; width: min(320px, 80vw); margin-top: 6px; padding: 8px 12px; font: 16px serif; color: #fff; background: rgba(20, 16, 50, .85); border: 1px solid #8a76b8; border-radius: 10px; resize: none; user-select: text; -webkit-user-select: text; }
+  button:disabled { opacity: .5; }
+  button.sub { font-size: 14px; padding: 8px 18px; border-color: #8a76b8; }
+  #end-text { font-size: 20px; font-weight: bold; }
+  #result { list-style: none; padding: 0; line-height: 1.8; }
+  #status { min-height: 1.5em; font-weight: bold; color: #ffe08a; }
   .panel[hidden] { display: none; }
-  #end { background: rgba(60, 15, 20, .45); text-shadow: 0 2px 8px #3a0c12; }
+  #end { background: rgba(40, 10, 20, .6); text-shadow: 0 2px 8px #3a0c12; }
   h1 { font-size: clamp(26px, 7vw, 52px); color: #ffd36b; }
 </style>
 </head>
 <body>
 <canvas id="stage"></canvas>
 <div id="hud"><div>残りの煩悩 <span id="count">108</span></div></div>
-<div id="bottom"><meter id="meter" min="0" max="1" hidden></meter><button id="blow">ふーーっ</button></div>
+<div id="bottom"><meter id="meter" min="0" max="1" hidden></meter><button id="blow" hidden>ふーーっ</button></div>
 <div class="panel" id="title">
   <h1>煩悩ふきとばし<br>除夜の鐘</h1>
-  <p>マイクに息を吹いてパワーを貯めろ。<br>息が途切れた瞬間、貯めた分だけ鐘を連打！<br>一息で108の煩悩を吹き飛ばせるか。</p>
-  <button id="start-mic">マイクで始める（息で吹く）</button>
-  <button id="start-key">マイクなしで始める</button>
-  <p id="status"></p>
+  <p>息を吹いて貯め、途切れたら鐘を連打！<br>一息で108の煩悩を吹き飛ばせるか。</p>
+  <label>今年の煩悩（1行に1つ。先頭が親玉になる）
+    <textarea id="words" rows="3" maxlength="300" placeholder="例：深夜のラーメン"></textarea>
+  </label>
+  <button id="solo">ひとりで108に挑む</button>
+  <button id="duel">みんなで一息勝負</button>
+  <label class="check"><input type="checkbox" id="no-mic"> マイクなしで遊ぶ（ボタンかSpaceを長押し）</label>
+  <p id="status" role="status"></p>
 </div>
 <div class="panel" id="end" hidden>
   <h1 id="end-title"></h1>
   <p id="end-text"></p>
-  <p id="result"></p>
-  <button id="again">もう一回（煩悩を取り戻す）</button>
+  <ul id="result"></ul>
+  <button id="again"></button>
+  <button id="back" class="sub">タイトルへ</button>
 </div>
 <script src="logic.js"></script>
+<script src="store.js"></script>
 <script src="audio.js"></script>
 <script src="scene.js"></script>
 <script src="main.js"></script>

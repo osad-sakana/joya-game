@@ -75,3 +75,26 @@ test('息の判定', () => {
   assert.ok(L.isBlowing(0.2, 0.005))
   assert.ok(!L.isBlowing(0.01, 0.005))
 })
+
+test('息の強さは本人の試し吹きを基準にする', () => {
+  const quiet = L.referenceFrom([0.02, 0.09, 0.1, 0.1, 0.1])
+  assert.ok(L.strengthOf(0.1, quiet) > 0.95)
+  assert.strictEqual(L.strengthOf(9, quiet), 1)
+  assert.strictEqual(L.referenceFrom([]), L.DEFAULT_REFERENCE)
+})
+
+test('称号', () => {
+  assert.strictEqual(L.rankOf(0), '煩悩のかたまり')
+  assert.strictEqual(L.rankOf(89), 'なかなかの高僧')
+  assert.strictEqual(L.rankOf(108), '一息成仏')
+})
+
+test('入力した煩悩の整形', () => {
+  assert.deepStrictEqual(L.parseWords(' 夜食 \n\n二度寝、課金'), ['夜食', '二度寝', '課金'])
+  assert.strictEqual([...L.parseWords('あ'.repeat(50))[0]].length, 12)
+  assert.strictEqual(L.parseWords(Array(50).fill('x').join('\n')).length, 20)
+})
+
+test('順位は点数順、同点は先の人が上', () => {
+  assert.deepStrictEqual(L.ranking([30, 80, 80]).map((r) => r.player), [2, 3, 1])
+})
