@@ -1,7 +1,7 @@
 // 状態は不変。流れ: ready → charging(吹いている) → striking(自動連打) → cooldown → ready
 (function (root) {
   const TOTAL = 108
-  const SILENCE = 0.28 // 秒。これだけ息が途切れたら連打開始
+  const SILENCE = 0.35 // 秒。これだけ息が途切れたら連打開始
   const COOLDOWN = 1.5 // 鐘の余韻をマイクが拾わないように待つ
   const MIN_QUEUE = 5 // これより少なければ、咳や物音とみなしてやり直せる
   const FINAL_PAUSE = 1 // 108発目の前の溜め
@@ -76,8 +76,11 @@
   // 新しい挑戦の前に。覚えた雑音の大きさだけ引き継ぐ
   const rearm = (ear) => ({ ...createEar(), floor: ear.floor })
 
-  // 吹き始めに必要な音量。吹いている間は、この半分まで弱まっても続いているとみなす
-  const startLevel = (ear) => Math.min(0.15, Math.max(0.01, ear.floor * 3))
+  // 吹き始めに必要な音量。iPhoneでは静かな時が0.0014、息が0.025ほどしかないので、下限を低くする
+  const startLevel = (ear) => Math.min(0.15, Math.max(0.005, ear.floor * 3))
+
+  // 吹いている間は、ここまで弱まっても続いているとみなす
+  const keepLevel = (ear) => Math.max(startLevel(ear) / 2, Math.min(0.1, ear.floor * 2))
 
   const approach = (from, to, rate, dt) => from + (to - from) * (1 - Math.exp(-rate * dt))
 
@@ -85,7 +88,7 @@
   function listen(ear, raw, dt) {
     const level = approach(ear.level, raw, raw > ear.level ? 40 : 14, dt)
     if (ear.blowing) {
-      return { ...ear, level, peak: approach(ear.peak, Math.max(ear.peak, level), 5, dt), blowing: level > startLevel(ear) / 2 }
+      return { ...ear, level, peak: approach(ear.peak, Math.max(ear.peak, level), 5, dt), blowing: level > keepLevel(ear) }
     }
     const floor = approach(ear.floor, raw, raw < ear.floor ? 8 : ear.armed ? 0.1 : 0.3, dt)
     const start = startLevel({ floor })

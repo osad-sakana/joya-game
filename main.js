@@ -9,6 +9,7 @@ let ear = Logic.createEar()
 let holding = false
 let playing = false
 let useMic = true
+let blown = 0 // 今の息が続いた秒数(調査用の表示に使う)
 let waiting = 0 // 息を待っている秒数
 let last = 0
 
@@ -64,6 +65,7 @@ function updateEar(dt) {
   const level = Sound.level()
   if (!playing || !useMic || level === null || !['ready', 'charging'].includes(state.phase)) return
   ear = Logic.listen(ear, level, dt)
+  if (state.phase === 'charging') blown += dt
 }
 
 // 風車を回す強さ。息と認める手前の弱い音でも動かし、マイクの場所を探せるようにする
@@ -141,6 +143,7 @@ function clear() {
   Sound.silence()
   holding = false
   waiting = 0
+  blown = 0
   ear = Logic.rearm(ear)
   state = Logic.createState()
   Stage.reset()
@@ -170,7 +173,7 @@ function showMicInfo() {
     const { echoCancellation, noiseSuppression, autoGainControl } = Sound.settings()
     info.textContent = [
       `音量 ${(Sound.level() || 0).toFixed(4)}`, `雑音 ${ear.floor.toFixed(4)}`, `開始 ${Logic.startLevel(ear).toFixed(4)}`,
-      `最大 ${ear.peak.toFixed(4)}`, `EC ${echoCancellation} NS ${noiseSuppression} AGC ${autoGainControl}`,
+      `最大 ${ear.peak.toFixed(4)}`, `長さ ${blown.toFixed(1)}秒`, `EC ${echoCancellation} NS ${noiseSuppression} AGC ${autoGainControl}`,
     ].join('\n')
   }, 100)
 }

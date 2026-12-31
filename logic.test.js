@@ -118,7 +118,7 @@ test('前の回の余韻が消えるまでは始まらない', () => {
 
 test('強く吹くほど強さが上がる', () => {
   const quiet = hear(L.createEar(), [[0.002, 1]]).ear
-  const weak = L.strengthOf(hear(quiet, [[0.02, 1]]).ear)
+  const weak = L.strengthOf(hear(quiet, [[0.01, 1]]).ear)
   assert.ok(weak > 0.3 && weak < 0.7)
   assert.ok(L.strengthOf(hear(quiet, [[0.2, 1]]).ear) > 0.8)
 })
@@ -127,4 +127,14 @@ test('ごく短い息は数えず、やり直せる', () => {
   const { s, strikes } = run(run(L.createState(), 0.2, true).s, 1, false)
   assert.strictEqual(strikes, 0)
   assert.strictEqual(s.phase, 'ready')
+})
+
+test('iPhoneで測った音量: 途中で弱まる息も、最後まで一息として数える', () => {
+  const quiet = hear(L.createEar(), [[0.0014, 1]]).ear
+  const { log } = hear(quiet, [[0.025, 1], [0.006, 0.6], [0.02, 1], [0.005, 0.6], [0.015, 1], [0.0014, 0.6]])
+  const from = log.indexOf(true)
+  assert.ok(from * 0.016 < 0.2)
+  assert.ok(!log.slice(from, Math.round(4.2 / 0.016)).includes(false))
+  assert.strictEqual(log.at(-1), false)
+  assert.ok(!hear(quiet, [[0.002, 5]]).log.includes(true))
 })
