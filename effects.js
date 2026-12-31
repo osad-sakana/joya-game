@@ -263,6 +263,28 @@ const Effects = (() => {
     g.restore()
   }
 
+  // 貯めた力のゲージ。止め時を読ませないため、数字も目盛りも出さない
+  function gauge(g, x, y, width, height, ratio, t, full) {
+    const left = x - width / 2
+    const bar = (to, thickness, style, dy = 0) => {
+      g.strokeStyle = style
+      g.lineWidth = thickness
+      g.beginPath()
+      g.moveTo(left, y + dy)
+      g.lineTo(left + Math.max(0.01, width * to), y + dy)
+      g.stroke()
+    }
+    const colors = g.createLinearGradient(left, 0, left + width, 0)
+    Theme.pick(['#ffe9a8', '#ffb03a', '#ff5a2a'], ['#2fc0ea', '#ffe14d', '#ff5fa8']).forEach((c, i) => colors.addColorStop(i / 2, c))
+    g.save()
+    g.lineCap = 'round'
+    bar(1, height * 1.45, Theme.ink)
+    bar(1, height, 'rgba(255,255,255,0.28)')
+    bar(ratio, height, full ? `hsl(${(t * 300) % 360},100%,68%)` : colors)
+    bar(ratio, height * 0.18, 'rgba(255,255,255,0.7)', -height * 0.24)
+    g.restore()
+  }
+
   // 息の入り具合を見せる風車。hot: 息として認識している
   function pinwheel(g, x, y, r, angle, hot) {
     g.save()
@@ -314,5 +336,5 @@ const Effects = (() => {
     g.restore()
   }
 
-  return { pinwheel, burst, collect, firework, inhale, roofSnow, petal, step, draw, createSnow, stepSnow, drawSnow, beads, beadPosition, ripple, wind, number }
+  return { gauge, pinwheel, burst, collect, firework, inhale, roofSnow, petal, step, draw, createSnow, stepSnow, drawSnow, beads, beadPosition, ripple, wind, number }
 })()

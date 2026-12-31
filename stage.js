@@ -291,9 +291,13 @@ const Stage = (() => {
     }
     const barraging = state.struck > 0 && ['striking', 'cooldown', 'done'].includes(state.phase)
     if (Theme.pop && barraging) drawCombo(t, state, unit)
-    else if (power > 0 && state.phase !== 'done') {
-      const pop = state.phase === 'striking' ? 1 + (1 - fx.strike) * 0.3 : full ? 1 + Math.sin(t * 22) * 0.05 : 1
-      Effects.number(g, W / 2, H * 0.825, power, unit * (0.075 + power * Theme.pick(0.0005, 0.001)) * pop, full || state.phase === 'striking')
+    else if (charge > 0) {
+      const swell = 1 + charge * 0.35 + (full ? Math.sin(t * 22) * 0.06 : 0)
+      const jitter = calm.matches ? 0 : (Math.random() - 0.5) * charge * unit * 0.012
+      Effects.gauge(g, W / 2 + jitter, H * 0.825 + jitter, Math.min(W * 0.72, unit * 0.7), unit * 0.045 * swell, state.power / state.goal, t, full)
+    } else if (power > 0 && state.phase !== 'done') {
+      const pop = 1 + (1 - fx.strike) * 0.3
+      Effects.number(g, W / 2, H * 0.825, power, unit * (0.075 + power * 0.0005) * pop, true)
     }
     if (fx.flash > 0 && !calm.matches) {
       g.fillStyle = `rgba(255,248,225,${fx.flash})`
