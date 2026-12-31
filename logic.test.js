@@ -98,3 +98,9 @@ test('入力した煩悩の整形', () => {
 test('順位は点数順、同点は先の人が上', () => {
   assert.deepStrictEqual(L.ranking([30, 80, 80]).map((r) => r.player), [2, 3, 1])
 })
+
+test('用意した煩悩は重複なしで、親玉を除く107個', () => {
+  const { BONNO_WORDS } = require('./words.js')
+  assert.strictEqual(new Set(BONNO_WORDS).size, BONNO_WORDS.length)
+  assert.strictEqual(BONNO_WORDS.length, L.TOTAL - 1)
+})

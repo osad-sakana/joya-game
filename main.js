@@ -2,9 +2,6 @@
 const $ = (id) => document.getElementById(id)
 const canvas = $('stage')
 const g = canvas.getContext('2d')
-const WORDS = ('食欲 睡魔 二度寝 夜ふかし 先延ばし 積読 衝動買い 課金 ガチャ 通知 SNS巡回 締切 残業 嫉妬 見栄 慢心 怒り 愚痴 未返信 ' +
-  'あと5分 明日やる 深夜ラーメン おかわり エゴサ 完璧主義 三日坊主 言い訳 後回し 散財 寝落ち 既読無視 タブ開きすぎ ' +
-  '急な仕様変更 本番デプロイ 寝正月 こたつ みかん 餅').split(' ')
 const HOLD_STRENGTH = 0.8 // マイクの代わりに長押しした時の息の強さ
 const FX = { swing: 0, phase: 0, strike: 1, shake: 0, wind: 0, flash: 0, dawn: 0 }
 
@@ -20,10 +17,14 @@ let reference = Logic.DEFAULT_REFERENCE
 let mode = 'solo' // solo: 108まで吹く / duel: 1人1息で交代
 let scores = []
 let useMic = true
+let micReady = false // 試し吹きまで終わったか
+let bestBefore = 0 // この挑戦を始める前の自己ベスト
 let customWords = []
 let last = 0
 let W = 0
 let H = 0
+
+const calm = window.matchMedia('(prefers-reduced-motion: reduce)') // 揺れと閃光を抑える設定
 
 const rand = (min, max) => min + Math.random() * (max - min)
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v))
@@ -31,25 +32,38 @@ const barrage = () => Math.min(1, state.struck / 30) // 連打の盛り上がり
 
 function resize() {
   const dpr = window.devicePixelRatio || 1
+  const sx = W ? window.innerWidth / W : 1
+  const sy = H ? window.innerHeight / H : 1
   W = window.innerWidth
   H = window.innerHeight
+  bonnos = bonnos.map((b) => ({ ...b, x: b.x * sx, y: b.y * sy, homeX: b.homeX * sx, homeY: b.homeY * sy }))
   canvas.width = W * dpr
   canvas.height = H * dpr
   g.setTransform(dpr, 0, 0, dpr, 0, 0)
 }
 
 const home = (boss) => {
-  const x = boss ? W * 0.3 : rand(30, W - 30)
-  const y = boss ? H * 0.36 : rand(120, H - 150)
+  const { unit, x: bellX, r, beam } = Scene.layout(W, H)
+  const left = bellX - r * 3.5 // 鐘楼の左端。親玉は隠れないよう、横が空いていれば左、なければ屋根の上
+  const wide = left > unit * 0.6
+  const x = boss ? (wide ? left / 2 : W / 2) : rand(30, W - 30)
+  const y = boss ? (wide ? H * 0.36 : beam - r * 1.6) : rand(120, H - 150)
   return { x, y, homeX: x, homeY: y }
 }
 
 // 入力した煩悩の先頭が親玉になる
-const createBonnos = () => Array.from({ length: Logic.TOTAL }, (_, i) => {
+const shuffle = (list) => list.map((v) => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(([, v]) => v)
+
+function createBonnos() {
+  const [boss = '煩悩の親玉', ...own] = customWords
+  const words = [...own, ...shuffle(BONNO_WORDS.filter((w) => !customWords.includes(w)))]
+  return createCrowd(words, boss)
+}
+
+const createCrowd = (words, bossWord) => Array.from({ length: Logic.TOTAL }, (_, i) => {
   const boss = i === Logic.TOTAL - 1
-  const words = [...customWords, ...WORDS]
   return {
-    word: boss ? customWords[0] || '煩悩の親玉' : words[i % words.length], boss,
+    word: boss ? bossWord : words[i % words.length], boss,
     ...home(boss), vx: 0, vy: 0, phase: rand(0, 6.3), scale: rand(0.8, 1.15),
   }
 })
@@ -87,6 +101,7 @@ function finish() {
   playing = false
   holding = false
   $('bottom').style.visibility = 'hidden'
+  $('quit').hidden = true
   const cleared = state.phase === 'done'
   if (cleared) Sound.sunrise(1.8)
   if (mode === 'duel') scores = [...scores, state.best]
@@ -94,15 +109,13 @@ function finish() {
 }
 
 function showSolo() {
-  const previous = Store.best()
-  const improved = state.best > previous
-  if (improved) Store.saveBest(state.best)
+  const improved = state.best > bestBefore
   showEnd({
     title: Logic.isPerfect(state) ? '一息成仏！！' : '謹賀新年',
     lead: `一息の最高 ${state.best}連打「${Logic.rankOf(state.best)}」`,
     lines: [
       `${state.blows}息で108の煩悩を吹き飛ばした`,
-      improved && previous ? `自己ベスト更新！ ${previous} → ${state.best}` : `自己ベスト ${Math.max(previous, state.best)}連打`,
+      improved && bestBefore ? `自己ベスト更新！ ${bestBefore} → ${state.best}` : `自己ベスト ${Math.max(bestBefore, state.best)}連打`,
     ],
     next: 'もう一回（煩悩を取り戻す）',
   })
@@ -134,6 +147,7 @@ function updateRules(dt, level) {
   state = result.state
   if (result.strikes) ring()
   if (before !== 'cooldown' && state.phase === 'cooldown') Sound.hush()
+  if (mode === 'solo' && before === 'striking' && state.phase !== 'striking') Store.record(state.best)
   if (state.phase === 'done' || (mode === 'duel' && state.phase === 'cooldown')) finish()
   return blowing && state.phase === 'charging'
 }
@@ -219,7 +233,7 @@ function drawPower() {
 function draw(t) {
   const { unit } = Scene.layout(W, H)
   const charge = state.phase === 'charging' ? state.power / Logic.TOTAL : 0
-  const shake = fx.shake + charge * 5
+  const shake = calm.matches ? 0 : fx.shake + charge * 5
   g.save()
   g.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake)
   g.textAlign = 'center'
@@ -243,7 +257,7 @@ function draw(t) {
   if (fx.wind > 0) drawWind(t)
   drawPower()
   g.restore()
-  if (fx.flash > 0) {
+  if (fx.flash > 0 && !calm.matches) {
     g.fillStyle = `rgba(255,250,230,${fx.flash})`
     g.fillRect(0, 0, W, H)
   }
@@ -267,7 +281,7 @@ async function calibrate() {
   return samples.sort((a, b) => a - b)[8]
 }
 
-// 試し吹き。1秒ぶんの息を集めて本人の基準にする。8秒吹かなければ既定値
+// 試し吹き。1秒ぶんの息を集めて本人の基準にする。拾えなければ始めずに知らせる
 async function measureBreath() {
   const levels = []
   for (let i = 0; i < 200 && levels.length < 25; i++) {
@@ -275,12 +289,13 @@ async function measureBreath() {
     const level = Sound.level()
     if (Logic.isBlowing(level, noiseFloor)) levels.push(level)
   }
+  if (levels.length < 8) throw Object.assign(new Error('息を検出できない'), { name: 'NoBreath' })
   return Logic.referenceFrom(levels)
 }
 
 async function setupMic() {
   $('status').textContent = 'マイクを許可してください'
-  await Sound.startMic()
+  if (Sound.level() === null) await Sound.startMic(micLost)
   $('meter').hidden = false
   $('status').textContent = '周りの音を測っています。静かに……'
   noiseFloor = await calibrate()
@@ -295,17 +310,21 @@ async function start(nextMode) {
   Sound.init()
   setBusy(true)
   try {
-    if (useMic && Sound.level() === null) await setupMic()
+    if (useMic && !micReady) {
+      await setupMic()
+      micReady = true
+    }
   } catch (error) {
     console.error('mic failed:', error)
-    $('status').textContent = `マイクが使えません（${error.name}）。Chromeで開いて許可するか、「マイクなし」で遊べます`
+    $('status').textContent = error.name === 'NoBreath'
+      ? '息を拾えませんでした。マイクに近づいて、もう一度始めてください'
+      : `マイクが使えません（${error.name}）。Chromeで開いて許可するか、「マイクなし」で遊べます`
     return
   } finally {
     setBusy(false)
   }
   mode = nextMode
   scores = []
-  Store.saveWords($('words').value)
   customWords = Logic.parseWords($('words').value)
   $('status').textContent = ''
   $('blow').hidden = useMic
@@ -316,7 +335,20 @@ async function start(nextMode) {
 
 const setBusy = (busy) => ['solo', 'duel'].forEach((id) => { $(id).disabled = busy })
 
+// マイクが抜けた時。試し吹きからやり直す
+function micLost() {
+  micReady = false
+  if (!playing || !useMic) return
+  backToTitle()
+  $('status').textContent = 'マイクが切れました。つなぎ直して、もう一度始めてください'
+}
+
 function backToTitle() {
+  playing = false
+  holding = false
+  flying = []
+  Sound.hush()
+  $('quit').hidden = true
   $('end').hidden = true
   $('title').hidden = false
   $('blow').hidden = true
@@ -331,6 +363,8 @@ function reset() {
   rings = []
   fx = FX
   playing = true
+  bestBefore = Store.best()
+  $('quit').hidden = false
   $('bottom').style.visibility = 'visible'
   $('end').hidden = true
 }
@@ -338,14 +372,14 @@ function reset() {
 $('solo').addEventListener('click', () => start('solo'))
 $('duel').addEventListener('click', () => start('duel'))
 $('back').addEventListener('click', backToTitle)
+$('quit').addEventListener('click', backToTitle)
 $('again').addEventListener('click', (e) => { e.currentTarget.blur(); reset() })
 $('blow').addEventListener('pointerdown', () => { holding = true })
 ;['pointerup', 'pointercancel', 'blur'].forEach((n) => window.addEventListener(n, () => { holding = false }))
+window.addEventListener('keydown', (e) => { if (playing && e.code === 'Escape') backToTitle() })
 window.addEventListener('keydown', (e) => { if (playing && e.code === 'Space') { e.preventDefault(); holding = true } })
 window.addEventListener('keyup', (e) => { if (e.code === 'Space') holding = false })
 window.addEventListener('resize', resize)
 resize()
-$('words').value = Store.words()
-customWords = Logic.parseWords($('words').value)
 bonnos = createBonnos()
 requestAnimationFrame(frame)

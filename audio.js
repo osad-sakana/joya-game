@@ -114,7 +114,7 @@ const Sound = (() => {
     })
   }
 
-  async function startMic() {
+  async function startMic(onLost) {
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
     })
@@ -123,7 +123,10 @@ const Sound = (() => {
     analyser.fftSize = 2048
     ctx.createMediaStreamSource(stream).connect(analyser)
     samples = new Float32Array(analyser.fftSize)
-    return stream.getAudioTracks()[0].label
+    stream.getAudioTracks()[0].addEventListener('ended', () => {
+      analyser = null
+      onLost()
+    })
   }
 
   function level() {

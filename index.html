@@ -13,6 +13,7 @@
   #bottom { position: fixed; bottom: 16px; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; }
   button { font: bold 17px serif; padding: 12px 26px; border-radius: 40px; border: 2px solid #ffd36b; background: #2a1d4a; color: #fff; cursor: pointer; touch-action: none; }
   .panel { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: rgba(5, 8, 25, .72); text-align: center; padding: 20px; }
+  #quit { position: fixed; top: 10px; right: 10px; width: 44px; height: 44px; padding: 0; font-size: 22px; border-color: #8a76b8; opacity: .7; }
   .panel { overflow-y: auto; touch-action: pan-y; }
   .panel p { font-size: clamp(14px, 4vw, 17px); }
   #title > :first-child, #end > :first-child { margin-top: auto; }
@@ -34,10 +35,11 @@
 <canvas id="stage"></canvas>
 <div id="hud"><div>残りの煩悩 <span id="count">108</span></div></div>
 <div id="bottom"><meter id="meter" min="0" max="1" hidden></meter><button id="blow" hidden>ふーーっ</button></div>
+<button id="quit" aria-label="やめてタイトルへ" hidden>×</button>
 <div class="panel" id="title">
   <h1>煩悩ふきとばし<br>除夜の鐘</h1>
   <p>息を吹いて貯め、途切れたら鐘を連打！<br>一息で108の煩悩を吹き飛ばせるか。</p>
-  <label>今年の煩悩（1行に1つ。先頭が親玉になる）
+  <label>今年の煩悩（1行に1つ。先頭が親玉になる。保存はされない）
     <textarea id="words" rows="3" maxlength="300" placeholder="例：深夜のラーメン"></textarea>
   </label>
   <button id="solo">ひとりで108に挑む</button>
@@ -53,6 +55,7 @@
   <button id="back" class="sub">タイトルへ</button>
 </div>
 <script src="logic.js"></script>
+<script src="words.js"></script>
 <script src="store.js"></script>
 <script src="audio.js"></script>
 <script src="scene.js"></script>

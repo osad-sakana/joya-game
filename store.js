@@ -1,24 +1,32 @@
-// 自己ベストと入力した煩悩を端末内に保存する。保存できない環境でも遊べる。
+// 端末内に残すのは自己ベストだけ。入力した煩悩は、他の人に見えないよう保存しない。
 const Store = (() => {
-  const read = (key, fallback) => {
+  const KEY = 'joya:best'
+
+  function best() {
     try {
-      return localStorage.getItem(`joya:${key}`) ?? fallback
+      return Math.min(108, Math.max(0, parseInt(localStorage.getItem(KEY), 10) || 0))
     } catch (error) {
-      console.warn('読み込めない:', error)
-      return fallback
+      console.warn('自己ベストを読み込めない:', error)
+      return 0
     }
   }
-  const write = (key, value) => {
+
+  // 記録を上回った時だけ書き込む
+  function record(value) {
+    if (value <= best()) return
     try {
-      localStorage.setItem(`joya:${key}`, value)
+      localStorage.setItem(KEY, String(value))
     } catch (error) {
-      console.warn('保存できない:', error)
+      console.warn('自己ベストを保存できない:', error)
     }
   }
-  return {
-    best: () => Math.min(108, Math.max(0, parseInt(read('best', '0'), 10) || 0)),
-    saveBest: (value) => write('best', String(value)),
-    words: () => read('words', ''),
-    saveWords: (text) => write('words', text),
+
+  // 以前の版が保存した煩悩を消す
+  try {
+    localStorage.removeItem('joya:words')
+  } catch (error) {
+    console.warn('古いデータを消せない:', error)
   }
+
+  return { best, record }
 })()
