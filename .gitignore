@@ -3,3 +3,6 @@ node_modules/
 .env
 .env.*
 .claude/settings.local.json
+
+# ローカル配信用の証明書と秘密鍵
+*.pem
